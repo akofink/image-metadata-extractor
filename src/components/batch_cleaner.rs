@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use yew::prelude::*;
 use zip::ZipWriter;
-use zip::write::FileOptions;
+use zip::write::SimpleFileOptions;
 
 /// Fetch bytes from a blob URL (same helper as in image_cleaner.rs)
 async fn fetch_blob_bytes(blob_url: &str) -> Result<Vec<u8>, JsValue> {
@@ -80,7 +80,7 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
                 // Create a buffer to hold the ZIP file
                 let buffer = Cursor::new(Vec::new());
                 let mut zip = ZipWriter::new(buffer);
-                let options = FileOptions::default()
+                let options = SimpleFileOptions::default()
                     .compression_method(zip::CompressionMethod::Deflated)
                     .compression_level(Some(6));
 

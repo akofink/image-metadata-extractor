@@ -13,7 +13,7 @@
     "test:e2e:webkit": "playwright test --project=webkit"
   },
   "devDependencies": {
-    "@playwright/test": "^1.48.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.0.0"
   }
 }

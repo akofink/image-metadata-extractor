@@ -53,7 +53,10 @@ pub async fn extract_images_from_zip(file: File) -> Result<Vec<ArchivedFile>, Js
             continue;
         }
 
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|e| JsValue::from_str(&format!("Failed to read ZIP entry name: {}", e)))?
+            .to_string();
 
         // Only process image files based on extension
         if !is_image_file(&name) {
