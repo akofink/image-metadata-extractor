@@ -225,7 +225,7 @@ lint:
 # - *_wasm.rs: WASM-specific modules that require browser APIs
 coverage:
 	@echo "📈 Generating coverage report..."
-	cargo install cargo-llvm-cov --version 0.6.0
+	cargo install cargo-llvm-cov --version $(LLVM_COV_VERSION) --locked
 	RUSTFLAGS="-D warnings" cargo llvm-cov --ignore-filename-regex "src/(app\.rs|lib\.rs|components/.*\.rs|.*_wasm\.rs)$$"
 	RUSTFLAGS="-D warnings" cargo llvm-cov report --html --ignore-filename-regex "src/(app\.rs|lib\.rs|components/.*\.rs|.*_wasm\.rs)$$"
 	@echo "✅ Coverage report generated!"
@@ -233,7 +233,7 @@ coverage:
 # Generate terminal-friendly coverage summary
 coverage-text:
 	@echo "📊 Generating coverage summary..."
-	cargo install cargo-llvm-cov --version 0.6.0
+	cargo install cargo-llvm-cov --version $(LLVM_COV_VERSION) --locked
 	@echo ""
 	@echo "=== COVERAGE SUMMARY ==="
 	RUSTFLAGS="-D warnings" cargo llvm-cov --ignore-filename-regex "src/(app\.rs|lib\.rs|components/.*\.rs|.*_wasm\.rs)$$" 2>/dev/null | tail -n 1
@@ -248,7 +248,7 @@ coverage-text:
 # Generate compact coverage table (just key metrics)
 coverage-compact:
 	@echo "📊 Generating compact coverage..."
-	cargo install cargo-llvm-cov --version 0.6.0
+	cargo install cargo-llvm-cov --version $(LLVM_COV_VERSION) --locked
 	@echo ""
 	@printf "%-25s %8s %8s %8s\n" "File" "Lines" "Regions" "Functions"
 	@printf "%-25s %8s %8s %8s\n" "----" "-----" "-------" "---------"
@@ -260,13 +260,13 @@ coverage-compact:
 # Show just overall coverage percentage
 coverage-summary:
 	@echo "📊 Overall Coverage:"
-	cargo install cargo-llvm-cov --version 0.6.0 >/dev/null 2>&1
+	cargo install cargo-llvm-cov --version $(LLVM_COV_VERSION) --locked >/dev/null 2>&1
 	@RUSTFLAGS="-D warnings" cargo llvm-cov --ignore-filename-regex "src/(app\.rs|lib\.rs|components/.*\.rs|.*_wasm\.rs)$$" 2>/dev/null | tail -n 1 | awk '{printf "  Lines: %s | Regions: %s | Functions: %s\n", $$10, $$4, $$7}'
 
 # Show coverage including untestable files (for comparison)
 coverage-full:
 	@echo "📊 Full Coverage (including untestable files):"
-	cargo install cargo-llvm-cov --version 0.6.0 >/dev/null 2>&1
+	cargo install cargo-llvm-cov --version $(LLVM_COV_VERSION) --locked >/dev/null 2>&1
 	@RUSTFLAGS="-D warnings" cargo llvm-cov 2>/dev/null | tail -n 1 | awk '{printf "  Lines: %s | Regions: %s | Functions: %s\n", $$10, $$4, $$7}'
 
 # Format code
@@ -306,10 +306,13 @@ prod: check test-all lint format pkg-release
 # Configuration: minimum coverage percentage
 COVERAGE_MIN ?= 80
 
+# cargo-llvm-cov must be new enough for the current Cargo build layout.
+LLVM_COV_VERSION ?= 0.9.4
+
 # Ensure required tools are installed
 ensure-tools:
 	@echo "🧰 Ensuring dev tools are installed..."
-	@command -v cargo-llvm-cov >/dev/null 2>&1 || cargo install cargo-llvm-cov --version 0.6.0
+	@cargo install cargo-llvm-cov --version $(LLVM_COV_VERSION) --locked
 	@command -v cargo-deny >/dev/null 2>&1 || cargo install cargo-deny
 	@command -v cargo-audit >/dev/null 2>&1 || cargo install cargo-audit
 	@echo "✅ Tools ready!"
