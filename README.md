@@ -228,7 +228,8 @@ In CI, the Quality Gate workflow repeats these checks for pull requests, ensurin
 ├── index.html             # Web application entry point
 ├── Makefile              # Development commands and workflows
 ├── Cargo.toml            # Rust dependencies and configuration
-├── CLAUDE.md             # Development documentation for AI assistance
+├── AGENTS.md             # Development guide for contributors and AI assistants
+├── CLAUDE.md             # Imports AGENTS.md for Claude Code
 └── README.md             # This documentation
 ```
 
