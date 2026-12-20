@@ -133,7 +133,7 @@ fn test_generate_yaml_basic_structure() {
     let yaml = generate_yaml(&data);
 
     // Check basic YAML keys
-    assert!(yaml.contains("name: test_image.jpg"));
+    assert!(yaml.contains("name: \"test_image.jpg\""));
     assert!(yaml.contains("size: 2048576"));
     assert!(yaml.contains("dimensions: \"6000x4000\""));
 }
@@ -178,7 +178,7 @@ fn test_generate_yaml_minimal() {
     let yaml = generate_yaml(&data);
 
     // Should have basic structure
-    assert!(yaml.contains("name: minimal.jpg"));
+    assert!(yaml.contains("name: \"minimal.jpg\""));
     assert!(yaml.contains("size: 1024"));
     // Should not have GPS or exif sections
     assert!(!yaml.contains("gps:"));
@@ -431,4 +431,51 @@ fn test_formats_sorting_consistency() {
 
     assert!(xml.find("Apple").unwrap() < xml.find("Middle").unwrap());
     assert!(xml.find("Middle").unwrap() < xml.find("Zebra").unwrap());
+}
+
+fn image_named(name: &str, exif: &[(&str, &str)]) -> ImageData {
+    ImageData {
+        name: name.to_string(),
+        size: 1024,
+        mime_type: "image/jpeg".to_string(),
+        data_url: String::new(),
+        width: None,
+        height: None,
+        exif_data: exif
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect(),
+        gps_coords: None,
+        sha256_hash: None,
+    }
+}
+
+#[test]
+fn test_generate_yaml_quotes_names_with_syntax_characters() {
+    let yaml = generate_yaml(&image_named("shot: 1 #a.jpg", &[]));
+    assert!(yaml.starts_with("name: \"shot: 1 #a.jpg\"\n"), "{yaml}");
+
+    let yaml = generate_yaml(&image_named("say \"hi\" \\o.jpg", &[]));
+    assert!(
+        yaml.starts_with("name: \"say \\\"hi\\\" \\\\o.jpg\"\n"),
+        "{yaml}"
+    );
+}
+
+#[test]
+fn test_generate_yaml_escapes_backslashes_and_control_characters() {
+    let yaml = generate_yaml(&image_named(
+        "a.jpg",
+        &[
+            ("Path\\Key", "C:\\x"),
+            ("Trailing", "ends\\"),
+            ("Comment", "one\ntwo\u{7f}\u{9f}"),
+        ],
+    ));
+    assert!(yaml.contains("  \"Path\\\\Key\": \"C:\\\\x\"\n"), "{yaml}");
+    assert!(yaml.contains("  \"Trailing\": \"ends\\\\\"\n"), "{yaml}");
+    assert!(
+        yaml.contains("  \"Comment\": \"one\\ntwo\\u007f\\u009f\"\n"),
+        "{yaml}"
+    );
 }
