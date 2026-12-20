@@ -45,6 +45,9 @@ const DARK_CLEANER_COLORS: CleanerColors = CleanerColors {
     button_bg: "#117a5b",
 };
 
+/// What cleaning takes out of an SVG, shown wherever cleaning is offered.
+pub const SVG_CLEANING_NOTE: &str = "Cleaning an SVG removes its <title>, <desc> and <metadata> elements, so the cleaned file loses its text description.";
+
 /// Properties for [`ImageCleaner`].
 #[derive(Properties, PartialEq)]
 pub struct ImageCleanerProps {
@@ -182,6 +185,9 @@ pub fn image_cleaner(props: &ImageCleanerProps) -> Html {
                 </div>
                 <div style={format!("font-size: 12px; color: {};", colors.info_text)}>
                     {"Fully supports JPEG, PNG, WebP, GIF, TIFF, SVG. PDF files cannot be cleaned. HEIC/HEIF support coming soon."}
+                </div>
+                <div style={format!("font-size: 12px; margin-top: 6px; color: {};", colors.info_text)}>
+                    {SVG_CLEANING_NOTE}
                 </div>
             </div>
 

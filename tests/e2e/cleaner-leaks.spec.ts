@@ -15,6 +15,9 @@ async function cleanUpload(page: Page, name: string, mimeType: string, buffer: B
 const cleanSvg = (page: Page, svg: string) =>
   cleanUpload(page, 'art.svg', 'image/svg+xml', Buffer.from(svg)).then(String);
 
+const SVG_NOTE =
+  'Cleaning an SVG removes its <title>, <desc> and <metadata> elements, so the cleaned file loses its text description.';
+
 test.describe('Cleaned files hold no metadata', () => {
   test('SVG stays valid and loses everything inside metadata', async ({ page }) => {
     const cleaned = await cleanSvg(
@@ -30,6 +33,19 @@ test.describe('Cleaned files hold no metadata', () => {
       cleaned,
     );
     expect(root).toBe('svg');
+  });
+
+  test('SVG loses titles and descriptions, and the page says so', async ({ page }) => {
+    const cleaned = await cleanSvg(
+      page,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" role="img" aria-label="square">' +
+        '<title>SECRET-TITLE</title><desc>SECRET-DESC</desc>' +
+        '<g><metadata>SECRET-METADATA</metadata><rect width="10" height="10"><title>SECRET-NESTED</title></rect></g></svg>',
+    );
+
+    expect(cleaned).not.toMatch(/SECRET|<title|<desc|<metadata/);
+    expect(cleaned).toContain('role="img" aria-label="square"');
+    await expect(page.getByText(SVG_NOTE)).toBeVisible();
   });
 
   test('SVG without metadata downloads unchanged', async ({ page }) => {
@@ -98,4 +114,12 @@ test('a cleaned SVG downloads as image/svg+xml', async ({ page }) => {
   });
   await cleanSvg(page, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n');
   expect(await page.evaluate(() => (window as any).blobTypes.at(-1))).toBe('image/svg+xml');
+});
+
+test('the batch cleaner also says what SVG cleaning removes', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('input[type="file"][accept*="image"]')
+    .setInputFiles(['gps.jpg', 'exif.png'].map((name) => path.join(__dirname, 'fixtures', name)));
+  await expect(page.getByText(SVG_NOTE)).toHaveCount(2);
 });
