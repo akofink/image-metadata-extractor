@@ -51,3 +51,37 @@ test.describe('Cleaned files hold no metadata', () => {
     expect(cleaned.subarray(-2)).toEqual(Buffer.from([0xff, 0xd9]));
   });
 });
+
+test.describe('Cleaned photos stay upright', () => {
+  test('a sideways JPEG displays the same after cleaning', async ({ page }) => {
+    await page.goto('/');
+    // A 64x32 JPEG from the browser, plus an EXIF block asking for a quarter turn.
+    const flat = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 32;
+        return canvas.toDataURL('image/jpeg').split(',')[1];
+      }),
+      'base64',
+    );
+    const exif = Buffer.from(
+      'ffe1002245786966000049492a00080000000100120103000100000006000000' + '00000000',
+      'hex',
+    );
+    const cleaned = await cleanUpload(
+      page,
+      'portrait.jpg',
+      'image/jpeg',
+      Buffer.concat([flat.subarray(0, 2), exif, flat.subarray(2)]),
+    );
+
+    const rendered = await page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/jpeg;base64,${base64}`;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, cleaned.toString('base64'));
+    expect(rendered).toEqual([32, 64]);
+  });
+});
