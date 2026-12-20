@@ -15,7 +15,7 @@ async fn test_app_renders_heading_and_placeholder() {
     gloo::timers::future::TimeoutFuture::new(0).await;
 
     let html = div.inner_html();
-    assert!(html.contains("File Metadata Extractor"));
+    assert!(html.contains("Image Metadata Extractor"));
     assert!(html.contains("Upload Images"));
 }
 

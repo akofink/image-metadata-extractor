@@ -554,7 +554,7 @@ pub fn app() -> Html {
         <div style={main_div_style}>
             <div style="max-width: 800px; margin: 0 auto; padding: 16px; flex: 1;">
                 <div style="position: relative; margin-bottom: 20px;">
-                    <h1 style="text-align: center; margin: 0; padding-right: 50px;" data-testid="app-title">{"File Metadata Extractor"}</h1>
+                    <h1 style="text-align: center; margin: 0; padding-right: 50px;" data-testid="app-title">{"Image Metadata Extractor"}</h1>
                     <button
                         onclick={on_theme_toggle}
                         style={format!("{} position: absolute; top: 50%; right: 0; transform: translateY(-50%);", theme_button_style)}
@@ -800,7 +800,7 @@ pub fn app() -> Html {
                     {" • Privacy-First (No Server Uploads)"}
                 </p>
                 <p style="margin-top: 8px; font-size: 12px;">
-                    {"© 2024 File Metadata Extractor • "}
+                    {"© 2024 Image Metadata Extractor • "}
                     <a href="mailto:contact@image-metadata-extractor.com" style={link_style.clone()}>
                         {"Contact"}
                     </a>
