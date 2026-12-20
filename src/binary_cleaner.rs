@@ -98,21 +98,30 @@ impl BinaryCleaner {
 
         while i < data.len() - 1 {
             if data[i] != 0xFF {
-                // Not a marker, copy remaining data (we've hit image data)
-                cleaned.extend_from_slice(&data[i..]);
-                break;
+                // Stray byte between segments. Keep it and carry on to the next marker.
+                cleaned.push(data[i]);
+                i += 1;
+                continue;
             }
 
             let marker = data[i + 1];
 
             match marker {
-                // Start of Scan - image data follows, copy rest of file
-                0xDA => {
-                    cleaned.extend_from_slice(&data[i..]);
+                // Fill byte before a marker.
+                0xFF => i += 1,
+                // End of image. Anything after it is not part of this image.
+                0xD9 => {
+                    cleaned.extend_from_slice(&data[i..i + 2]);
                     break;
                 }
-                // Application segments (APP0-APP15) - remove these
-                0xE0..=0xEF => {
+                // Start of Scan - copy the header and the entropy-coded data.
+                0xDA => {
+                    let end = Self::jpeg_scan_end(data, i);
+                    cleaned.extend_from_slice(&data[i..end]);
+                    i = end;
+                }
+                // Application segments (APP0-APP15) and comments - remove these
+                0xE0..=0xEF | 0xFE => {
                     if i + 3 >= data.len() {
                         return Err("Truncated JPEG file".to_string());
                     }
@@ -123,7 +132,7 @@ impl BinaryCleaner {
                     }
                     // Skip entire segment (marker + length + data)
                     i += 2 + length as usize;
-                    console_log!("Removed APP{} segment", marker - 0xE0);
+                    console_log!("Removed JPEG segment 0x{:02X}", marker);
                 }
                 // Keep other markers (quantization tables, Huffman tables, etc.)
                 _ => {
@@ -143,6 +152,23 @@ impl BinaryCleaner {
         }
 
         Ok(cleaned)
+    }
+
+    /// Find where the scan starting at `start` ends, which is at the next marker
+    /// that is neither a stuffed byte nor a restart marker.
+    fn jpeg_scan_end(data: &[u8], start: usize) -> usize {
+        let header_length = match data.get(start + 2..start + 4) {
+            Some(bytes) => u16::from_be_bytes([bytes[0], bytes[1]]) as usize,
+            None => return data.len(),
+        };
+        let mut i = start + 2 + header_length;
+        while i + 1 < data.len() {
+            if data[i] == 0xFF && !matches!(data[i + 1], 0x00 | 0xD0..=0xD7 | 0xFF) {
+                return i;
+            }
+            i += 1;
+        }
+        data.len()
     }
 
     /// Clean PNG metadata by removing ancillary chunks
@@ -548,39 +574,154 @@ impl BinaryCleaner {
         Err("JPEG XL metadata cleaning not fully implemented yet".to_string())
     }
 
-    /// Clean PDF metadata by removing info dictionary and XMP
-    /// Clean SVG metadata by removing metadata elements
+    /// Clean SVG metadata by removing metadata elements and everything inside them.
+    /// All other bytes are kept as they are.
     fn clean_svg_metadata(data: &[u8]) -> Result<Vec<u8>, String> {
-        let data_str = String::from_utf8_lossy(data);
-
-        // Basic SVG check
-        if !data_str.contains("<svg") {
+        if !data.windows(4).any(|w| w == b"<svg") {
             return Err("Invalid SVG file".to_string());
         }
 
-        // Remove common metadata elements
-        let mut cleaned = data_str.to_string();
+        let mut kept = Vec::new();
+        // Names of the open elements of the metadata being removed.
+        let mut removing: Vec<&[u8]> = Vec::new();
+        let mut i = 0;
+        while i < data.len() {
+            let rest = &data[i..];
+            let end = i + Self::svg_token_length(rest)?;
+            let token = &data[i..end];
+            i = end;
 
-        // Remove metadata elements (simplified regex-like approach)
-        // In a real implementation, you'd want to use proper XML parsing
-        cleaned = cleaned
-            .lines()
-            .filter(|line| {
-                let line_lower = line.to_lowercase();
-                !line_lower.contains("<metadata")
-                    && !line_lower.contains("</metadata>")
-                    && !line_lower.contains("xmlns:dc=")
-                    && !line_lower.contains("xmlns:cc=")
-                    && !line_lower.contains("xmlns:rdf=")
-                    && !line_lower.contains("<rdf:")
-                    && !line_lower.contains("</rdf:")
-                    && !line_lower.contains("<dc:")
-                    && !line_lower.contains("<cc:")
-            })
-            .collect::<Vec<&str>>()
-            .join("\n");
+            let is_end_tag = token.starts_with(b"</");
+            let is_tag = token[0] == b'<' && !matches!(token.get(1), Some(b'!' | b'?'));
+            let is_empty_tag = token.ends_with(b"/>");
 
-        console_log!("Removed basic SVG metadata elements");
-        Ok(cleaned.into_bytes())
+            if !removing.is_empty() {
+                if is_end_tag {
+                    if removing.pop() != Some(Self::svg_tag_name(token)) {
+                        return Err("Invalid SVG file: mismatched metadata tags".to_string());
+                    }
+                } else if is_tag && !is_empty_tag {
+                    removing.push(Self::svg_tag_name(token));
+                }
+            } else if is_tag && !is_end_tag && Self::is_svg_metadata_tag(token) {
+                if !is_empty_tag {
+                    removing.push(Self::svg_tag_name(token));
+                }
+            } else {
+                kept.push((token, is_tag && !is_end_tag));
+            }
+        }
+
+        if !removing.is_empty() {
+            return Err("Invalid SVG file: unterminated metadata element".to_string());
+        }
+
+        console_log!("Removed SVG metadata elements");
+        Ok(Self::without_unused_svg_namespaces(&kept))
+    }
+
+    /// Length of the comment, CDATA section, declaration, tag or text at the start of `data`.
+    fn svg_token_length(data: &[u8]) -> Result<usize, String> {
+        let unterminated = || "Invalid SVG file: unterminated markup".to_string();
+        let through = |end: &[u8]| {
+            data.windows(end.len())
+                .position(|w| w == end)
+                .map(|at| at + end.len())
+                .ok_or_else(unterminated)
+        };
+
+        if data[0] != b'<' {
+            Ok(data.iter().position(|&b| b == b'<').unwrap_or(data.len()))
+        } else if data.starts_with(b"<!--") {
+            through(b"-->")
+        } else if data.starts_with(b"<![CDATA[") {
+            through(b"]]>")
+        } else if data.starts_with(b"<?") {
+            through(b"?>")
+        } else {
+            // A tag or a DOCTYPE, where `>` may appear in quotes or an internal subset.
+            let mut quote = None;
+            let mut brackets = 0usize;
+            for (at, &b) in data.iter().enumerate() {
+                match (quote, b) {
+                    (Some(q), _) if b == q => quote = None,
+                    (Some(_), _) => {}
+                    (None, b'"' | b'\'') => quote = Some(b),
+                    (None, b'[') => brackets += 1,
+                    (None, b']') => brackets = brackets.saturating_sub(1),
+                    (None, b'>') if brackets == 0 => return Ok(at + 1),
+                    _ => {}
+                }
+            }
+            Err(unterminated())
+        }
+    }
+
+    /// Element name of a start or end tag.
+    fn svg_tag_name(tag: &[u8]) -> &[u8] {
+        let start = if tag.starts_with(b"</") { 2 } else { 1 };
+        tag[start..]
+            .split(|b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'))
+            .next()
+            .unwrap_or_default()
+    }
+
+    /// Whether a start tag is `metadata` or belongs to a metadata namespace.
+    fn is_svg_metadata_tag(tag: &[u8]) -> bool {
+        let name = Self::svg_tag_name(tag).to_ascii_lowercase();
+        let local = name.rsplit(|&b| b == b':').next().unwrap_or_default();
+        local == b"metadata"
+            || [&b"rdf:"[..], b"dc:", b"cc:"]
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+    }
+
+    /// Join the kept tokens, dropping metadata namespace declarations nothing uses any more.
+    fn without_unused_svg_namespaces(tokens: &[(&[u8], bool)]) -> Vec<u8> {
+        let mut cleaned: Vec<u8> = tokens
+            .iter()
+            .flat_map(|(token, _)| *token)
+            .copied()
+            .collect();
+        for prefix in ["rdf", "dc", "cc"] {
+            let used = format!("{prefix}:");
+            let declaration = format!("xmlns:{prefix}=");
+            let in_use = tokens.iter().any(|(token, is_start_tag)| {
+                *is_start_tag
+                    && String::from_utf8_lossy(token)
+                        .replace(&declaration, "")
+                        .split_ascii_whitespace()
+                        .any(|word| word.starts_with(&used))
+            });
+            if !in_use {
+                Self::remove_svg_attribute(&mut cleaned, declaration.as_bytes());
+            }
+        }
+        cleaned
+    }
+
+    /// Remove every `name="value"` attribute from start tags, with its leading space.
+    fn remove_svg_attribute(svg: &mut Vec<u8>, name: &[u8]) {
+        let mut i = 0;
+        while i < svg.len() {
+            let Ok(length) = Self::svg_token_length(&svg[i..]) else {
+                return;
+            };
+            let token = &svg[i..i + length];
+            let found = (token[0] == b'<' && !matches!(token.get(1), Some(b'!' | b'?')))
+                .then(|| token.windows(name.len()).position(|w| w == name))
+                .flatten()
+                .filter(|&at| token[at - 1].is_ascii_whitespace());
+            let Some(at) = found else {
+                i += length;
+                continue;
+            };
+            let value = i + at + name.len();
+            let quote = svg[value];
+            let Some(close) = svg[value + 1..].iter().position(|&b| b == quote) else {
+                return;
+            };
+            svg.drain(i + at - 1..value + close + 2);
+        }
     }
 }

@@ -105,7 +105,7 @@ pub fn image_cleaner(props: &ImageCleanerProps) -> Html {
                         Ok(cleaned_bytes) => {
                             // Verify that cleaning actually occurred by comparing file sizes
                             // If cleaned file is identical in size, cleaning likely failed
-                            if cleaned_bytes.len() == file_bytes.len()
+                            if !file_extension.eq_ignore_ascii_case("svg")
                                 && cleaned_bytes == file_bytes
                             {
                                 web_sys::console::error_1(
