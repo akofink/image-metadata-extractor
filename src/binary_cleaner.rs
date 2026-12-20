@@ -4,11 +4,14 @@
 //! common formats without decoding the image data. This keeps the original
 //! quality intact while removing identifying information.
 
+use exif::{In, Reader, Tag};
 use little_exif::filetype::FileExtension;
 use little_exif::metadata::Metadata;
 use std::io::Cursor;
+use tiff::TiffResult;
 use tiff::decoder::{Decoder, DecodingResult};
 use tiff::encoder::{TiffEncoder, colortype};
+use tiff::tags::Tag as TiffTag;
 // use libheif_rs::{HeifContext, ItemId}; // TODO: Uncomment when HEIF implementation is complete
 use half::f16;
 #[cfg(target_arch = "wasm32")]
@@ -35,7 +38,80 @@ impl BinaryCleaner {
     /// Remove metadata from image file using direct binary manipulation
     /// This preserves original image quality while stripping all metadata
     pub fn clean_metadata(file_data: &[u8], file_extension: &str) -> Result<Vec<u8>, String> {
-        match file_extension.to_lowercase().as_str() {
+        let extension = file_extension.to_lowercase();
+        let cleaned = Self::strip_metadata(file_data, &extension, file_extension)?;
+        Ok(match Self::rotation(file_data) {
+            Some(orientation) => Self::with_orientation(cleaned, &extension, orientation),
+            None => cleaned,
+        })
+    }
+
+    /// The EXIF orientation, if viewers need it to show the image upright.
+    fn rotation(data: &[u8]) -> Option<u16> {
+        let exif = Reader::new()
+            .read_from_container(&mut Cursor::new(data))
+            .ok()?;
+        let value = exif
+            .get_field(Tag::Orientation, In::PRIMARY)?
+            .value
+            .get_uint(0)?;
+        u16::try_from(value).ok().filter(|v| (2..=8).contains(v))
+    }
+
+    /// Put back an EXIF block that holds the orientation and nothing else.
+    /// TIFF files get theirs while they are written.
+    fn with_orientation(mut data: Vec<u8>, extension: &str, orientation: u16) -> Vec<u8> {
+        // Little-endian TIFF header and one IFD with one SHORT entry.
+        let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+        tiff.extend_from_slice(&u32::from(orientation).to_le_bytes());
+        tiff.extend_from_slice(&[0; 4]);
+
+        match extension {
+            "jpg" | "jpeg" => {
+                let mut segment = vec![0xFF, 0xE1];
+                segment.extend_from_slice(&(tiff.len() as u16 + 8).to_be_bytes());
+                segment.extend_from_slice(b"Exif\0\0");
+                segment.extend_from_slice(&tiff);
+                data.splice(2..2, segment);
+            }
+            "png" => {
+                let mut chunk = (tiff.len() as u32).to_be_bytes().to_vec();
+                chunk.extend_from_slice(b"eXIf");
+                chunk.extend_from_slice(&tiff);
+                let crc = Self::crc32(&chunk[4..]);
+                chunk.extend_from_slice(&crc.to_be_bytes());
+                // After the signature and the fixed-size IHDR chunk.
+                if data.len() >= 33 {
+                    data.splice(33..33, chunk);
+                }
+            }
+            // Only an extended (VP8X) file may hold an EXIF chunk.
+            "webp" if data.get(12..16) == Some(b"VP8X") => {
+                data.extend_from_slice(b"EXIF");
+                data.extend_from_slice(&(tiff.len() as u32).to_le_bytes());
+                data.extend_from_slice(&tiff);
+                let size = data.len() as u32 - 8;
+                data[4..8].copy_from_slice(&size.to_le_bytes());
+            }
+            _ => {}
+        }
+        data
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        !bytes.iter().fold(!0, |crc, byte| {
+            (0..8).fold(crc ^ u32::from(*byte), |c, _| {
+                (c >> 1) ^ (0xEDB8_8320 * (c & 1))
+            })
+        })
+    }
+
+    fn strip_metadata(
+        file_data: &[u8],
+        extension: &str,
+        file_extension: &str,
+    ) -> Result<Vec<u8>, String> {
+        match extension {
             // Formats that require mutable access for little_exif
             "jpg" | "jpeg" => {
                 let mut data = file_data.to_vec();
@@ -489,6 +565,8 @@ impl BinaryCleaner {
             image_data.len()
         );
 
+        let orientation = Self::rotation(data);
+
         // Create a new TIFF file without metadata
         let mut cleaned_data = Vec::new();
         {
@@ -499,38 +577,62 @@ impl BinaryCleaner {
             // Write the image without any metadata - use the most compatible format
             match colortype {
                 tiff::ColorType::Gray(8) => {
-                    encoder
-                        .write_image::<colortype::Gray8>(width, height, &image_data)
-                        .map_err(|e| format!("Failed to write Gray8 TIFF: {}", e))?;
+                    Self::write_tiff::<colortype::Gray8>(
+                        &mut encoder,
+                        (width, height),
+                        &image_data,
+                        orientation,
+                    )
+                    .map_err(|e| format!("Failed to write Gray8 TIFF: {}", e))?;
                 }
                 tiff::ColorType::Gray(16) => {
                     // Convert to 8-bit for metadata-free output
-                    encoder
-                        .write_image::<colortype::Gray8>(width, height, &image_data)
-                        .map_err(|e| format!("Failed to write Gray8 TIFF from 16-bit: {}", e))?;
+                    Self::write_tiff::<colortype::Gray8>(
+                        &mut encoder,
+                        (width, height),
+                        &image_data,
+                        orientation,
+                    )
+                    .map_err(|e| format!("Failed to write Gray8 TIFF from 16-bit: {}", e))?;
                 }
                 tiff::ColorType::RGB(8) => {
-                    encoder
-                        .write_image::<colortype::RGB8>(width, height, &image_data)
-                        .map_err(|e| format!("Failed to write RGB8 TIFF: {}", e))?;
+                    Self::write_tiff::<colortype::RGB8>(
+                        &mut encoder,
+                        (width, height),
+                        &image_data,
+                        orientation,
+                    )
+                    .map_err(|e| format!("Failed to write RGB8 TIFF: {}", e))?;
                 }
                 tiff::ColorType::RGB(16) => {
                     // Convert to 8-bit RGB
-                    encoder
-                        .write_image::<colortype::RGB8>(width, height, &image_data)
-                        .map_err(|e| format!("Failed to write RGB8 TIFF from 16-bit: {}", e))?;
+                    Self::write_tiff::<colortype::RGB8>(
+                        &mut encoder,
+                        (width, height),
+                        &image_data,
+                        orientation,
+                    )
+                    .map_err(|e| format!("Failed to write RGB8 TIFF from 16-bit: {}", e))?;
                 }
                 tiff::ColorType::RGBA(8) => {
-                    encoder
-                        .write_image::<colortype::RGBA8>(width, height, &image_data)
-                        .map_err(|e| format!("Failed to write RGBA8 TIFF: {}", e))?;
+                    Self::write_tiff::<colortype::RGBA8>(
+                        &mut encoder,
+                        (width, height),
+                        &image_data,
+                        orientation,
+                    )
+                    .map_err(|e| format!("Failed to write RGBA8 TIFF: {}", e))?;
                 }
                 _ => {
                     // Fallback to RGB8 for unsupported formats
                     console_log!("Converting unsupported TIFF color type to RGB8");
-                    encoder
-                        .write_image::<colortype::RGB8>(width, height, &image_data)
-                        .map_err(|e| format!("Failed to write fallback RGB8 TIFF: {}", e))?;
+                    Self::write_tiff::<colortype::RGB8>(
+                        &mut encoder,
+                        (width, height),
+                        &image_data,
+                        orientation,
+                    )
+                    .map_err(|e| format!("Failed to write fallback RGB8 TIFF: {}", e))?;
                 }
             };
         }
@@ -542,6 +644,21 @@ impl BinaryCleaner {
         );
 
         Ok(cleaned_data)
+    }
+
+    fn write_tiff<C: colortype::ColorType<Inner = u8>>(
+        encoder: &mut TiffEncoder<&mut Cursor<&mut Vec<u8>>>,
+        (width, height): (u32, u32),
+        pixels: &[u8],
+        orientation: Option<u16>,
+    ) -> TiffResult<()> {
+        let mut image = encoder.new_image::<C>(width, height)?;
+        if let Some(orientation) = orientation {
+            image
+                .encoder()
+                .write_tag(TiffTag::Orientation, orientation)?;
+        }
+        image.write_data(pixels)
     }
 
     /// Clean HEIF/HEIC metadata using libheif-rs library
