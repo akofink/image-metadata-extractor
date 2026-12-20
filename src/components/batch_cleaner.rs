@@ -38,7 +38,7 @@ const LIGHT_BATCH_CLEANER_COLORS: BatchCleanerColors = BatchCleanerColors {
     border: "#bee5eb",
     info_bg: "rgba(255,255,255,0.7)",
     info_text: "#666",
-    button_bg: "#17a2b8",
+    button_bg: "#117a8b",
 };
 
 const DARK_BATCH_CLEANER_COLORS: BatchCleanerColors = BatchCleanerColors {
@@ -47,7 +47,7 @@ const DARK_BATCH_CLEANER_COLORS: BatchCleanerColors = BatchCleanerColors {
     border: "#2d5a5f",
     info_bg: "rgba(255,255,255,0.1)",
     info_text: "#aaa",
-    button_bg: "#20c997",
+    button_bg: "#117a5b",
 };
 
 /// Properties for [`BatchCleaner`].

@@ -29,6 +29,7 @@ struct AppColors {
     background: &'static str,
     text: &'static str,
     primary: &'static str,
+    on_primary: &'static str,
     secondary: &'static str,
     border: &'static str,
     placeholder_bg: &'static str,
@@ -38,8 +39,9 @@ struct AppColors {
 const LIGHT_THEME: AppColors = AppColors {
     background: "#ffffff",
     text: "#333333",
-    primary: "#007bff",
-    secondary: "#6c757d",
+    primary: "#0062cc",
+    on_primary: "white",
+    secondary: "#5a6268",
     border: "#ddd",
     placeholder_bg: "#f8f9fa",
     placeholder_border: "#dee2e6",
@@ -49,6 +51,7 @@ const DARK_THEME: AppColors = AppColors {
     background: "#121212",
     text: "#e0e0e0",
     primary: "#bb86fc",
+    on_primary: "#121212",
     secondary: "#03dac6",
     border: "#333",
     placeholder_bg: "#1e1e1e",
@@ -158,9 +161,11 @@ pub fn app() -> Html {
                 let preferences = preferences.clone();
                 let image_data = image_data.clone();
 
-                gloo::events::EventListener::new(
+                gloo::events::EventListener::new_with_options(
                     &web_sys::window().unwrap(),
                     "keydown",
+                    // A passive listener could not cancel the keys it handles.
+                    gloo::events::EventListenerOptions::enable_prevent_default(),
                     move |event| {
                         let event = event.dyn_ref::<web_sys::KeyboardEvent>().unwrap();
                         let ctrl_or_cmd = event.ctrl_key() || event.meta_key();
@@ -171,6 +176,16 @@ pub fn app() -> Html {
                         let space_taken = target.as_ref().is_some_and(handles_space);
 
                         match event.key().as_str() {
+                            "Escape" if *command_palette_visible => {
+                                event.prevent_default();
+                                command_palette_visible.set(false);
+                            }
+                            "Escape" if *is_expanded => {
+                                event.prevent_default();
+                                is_expanded.set(false);
+                            }
+                            // The search field is the palette's only focus stop.
+                            "Tab" if *command_palette_visible => event.prevent_default(),
                             "k" | "K" if ctrl_or_cmd => {
                                 event.prevent_default();
                                 command_palette_visible.set(true);
@@ -520,7 +535,7 @@ pub fn app() -> Html {
         colors.border, colors.secondary, colors.placeholder_bg
     );
 
-    let link_style = format!("color: {}; text-decoration: none;", colors.primary);
+    let link_style = format!("color: {}; text-decoration: underline;", colors.primary);
 
     let theme_button_style = format!(
         "padding: 8px; border-radius: 4px; cursor: pointer; border: 1px solid {}; background-color: {}; color: {}; font-size: 16px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;",
@@ -543,7 +558,8 @@ pub fn app() -> Html {
 
                 {
                     if let Some(msg) = &*error_message {
-                        html! { <p style="color: red;">{msg}</p> }
+                        let color = if *theme == Theme::Light { "#b00020" } else { "#ff6b6b" };
+                        html! { <p style={format!("color: {color};")}>{msg}</p> }
                     } else { html!{} }
                 }
 
@@ -714,8 +730,9 @@ pub fn app() -> Html {
                                 colors.placeholder_border
                             );
                             let button_style = format!(
-                                "padding: 12px 24px; margin: 8px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 500; background: {}; color: white; transition: opacity 0.2s ease;",
-                                colors.primary
+                                "padding: 12px 24px; margin: 8px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 500; background: {}; color: {}; transition: opacity 0.2s ease;",
+                                colors.primary,
+                                colors.on_primary
                             );
                             html! {
                                 <div style={placeholder_style}>
