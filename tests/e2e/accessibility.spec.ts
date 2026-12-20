@@ -39,6 +39,13 @@ test.describe('Accessibility checks', () => {
         await open(page, gps);
         expect(await violations(page)).toEqual([]);
       });
+
+      test('a batch of photos has no axe violations', async ({ page }) => {
+        await open(page);
+        await page.locator('input[type="file"][accept*="image"]').setInputFiles([gps, gps]);
+        await expect(page.getByText('Image 1 of 2')).toBeVisible();
+        expect(await violations(page)).toEqual([]);
+      });
     });
   }
 });

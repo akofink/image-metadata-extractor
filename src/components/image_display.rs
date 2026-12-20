@@ -23,7 +23,7 @@ const LIGHT_IMAGE_COLORS: ImageDisplayColors = ImageDisplayColors {
     on_primary: "white",
     border: "#ddd",
     hash_bg: "#f8f9fa",
-    secondary_text: "#666",
+    secondary_text: "#555",
     gps_bg: "#e8f5e8",
 };
 
@@ -34,7 +34,7 @@ const DARK_IMAGE_COLORS: ImageDisplayColors = ImageDisplayColors {
     on_primary: "#121212",
     border: "#444",
     hash_bg: "#2d2d2d",
-    secondary_text: "#aaa",
+    secondary_text: "#ddd",
     gps_bg: "#1a3d1a",
 };
 
@@ -275,7 +275,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     <option value="city" selected={*gps_precision == GpsPrecisionLevel::City}>{"City level (~10 km)"}</option>
                                     <option value="region" selected={*gps_precision == GpsPrecisionLevel::Region}>{"Region level (~100 km)"}</option>
                                 </select>
-                                <p style="font-size: 11px; margin: 6px 0 0 0; color: #856404;">
+                                <p style={format!("font-size: 11px; margin: 6px 0 0 0; color: {};", colors.secondary_text)}>
                                     {"Adjust precision to protect your privacy when sharing location data."}
                                 </p>
                             </div>
@@ -285,7 +285,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                             {
                                 if *gps_precision != GpsPrecisionLevel::Exact {
                                     html! {
-                                        <p style="font-size: 11px; font-style: italic; color: #888;">
+                                        <p style={format!("font-size: 11px; font-style: italic; color: {};", colors.secondary_text)}>
                                             {format!("Original: {:.6}, {:.6}", lat, lon)}
                                         </p>
                                     }

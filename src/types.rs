@@ -148,6 +148,7 @@ impl ImageData {
         if self.exif_data.contains_key("Artist")
             || self.exif_data.contains_key("Copyright")
             || self.exif_data.contains_key("OwnerName")
+            || self.exif_data.contains_key("CameraOwnerName")
         {
             score += 25;
             warnings.push("Owner or artist name directly identifies the photographer".to_string());

@@ -63,7 +63,18 @@ pub fn extract_exif_data(bytes: &[u8]) -> (HashMap<String, String>, Option<(f64,
     if let Ok(exifreader) = Reader::new().read_from_container(&mut Cursor::new(bytes)) {
         for f in exifreader.fields() {
             let tag_name = format!("{}", f.tag);
-            let value = format!("{}", f.display_value().with_unit(&exifreader));
+            let mut value = format!("{}", f.display_value().with_unit(&exifreader));
+            // Plain text is displayed in quotes, which are not part of the value.
+            if let Value::Ascii(ref strings) = f.value
+                && value.starts_with('"')
+            {
+                value = strings
+                    .iter()
+                    .map(|bytes| String::from_utf8_lossy(bytes))
+                    .filter(|text| !text.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+            }
             exif_map.insert(tag_name, value);
             update_gps_coords(&mut gps_coords, f, &exifreader);
         }

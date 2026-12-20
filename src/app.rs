@@ -98,6 +98,18 @@ fn export_shortcut(code: &str, shift: bool) -> Option<CommandAction> {
     }
 }
 
+/// Switch between light and dark, and remember the choice.
+fn choose_theme(theme: &UseStateHandle<Theme>) {
+    let (next, name) = match **theme {
+        Theme::Light => (Theme::Dark, "dark"),
+        Theme::Dark => (Theme::Light, "light"),
+    };
+    if let Some(storage) = window().and_then(|w| w.local_storage().ok().flatten()) {
+        storage.set_item("theme", name).ok();
+    }
+    theme.set(next);
+}
+
 #[function_component(App)]
 pub fn app() -> Html {
     let image_data = use_state(|| None::<ImageData>);
@@ -110,21 +122,6 @@ pub fn app() -> Html {
     let theme = use_state(|| Theme::Light);
     let command_palette_visible = use_state(|| false);
     let gps_precision = use_state(|| GpsPrecisionLevel::Exact);
-
-    // Effect to save theme to localStorage
-    {
-        let theme = theme.clone();
-        use_effect_with(theme.clone(), move |theme| {
-            if let Some(storage) = window().and_then(|w| w.local_storage().ok().flatten()) {
-                let theme_str = match **theme {
-                    Theme::Light => "light",
-                    Theme::Dark => "dark",
-                };
-                storage.set_item("theme", theme_str).ok();
-            }
-            || ()
-        });
-    }
 
     // Global keyboard shortcuts
     {
@@ -443,11 +440,7 @@ pub fn app() -> Html {
     let on_theme_toggle = {
         let theme = theme.clone();
         Callback::from(move |_: MouseEvent| {
-            let current_theme = *theme;
-            theme.set(match current_theme {
-                Theme::Light => Theme::Dark,
-                Theme::Dark => Theme::Light,
-            });
+            choose_theme(&theme);
         })
     };
 
@@ -477,11 +470,7 @@ pub fn app() -> Html {
 
         Callback::from(move |action: CommandAction| match action {
             CommandAction::ToggleTheme => {
-                let current_theme = *theme;
-                theme.set(match current_theme {
-                    Theme::Light => Theme::Dark,
-                    Theme::Dark => Theme::Light,
-                });
+                choose_theme(&theme);
             }
             CommandAction::ToggleExplanations => {
                 let mut new_prefs = (*preferences).clone();

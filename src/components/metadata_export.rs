@@ -77,7 +77,7 @@ const DARK_EXPORT_COLORS: ExportColors = ExportColors {
     text: "#fff3cd",
     border: "#666600",
     checkbox_bg: "rgba(255,255,255,0.1)",
-    help_text: "#aaa",
+    help_text: "#ddd",
 };
 
 /// Properties for [`MetadataExport`].
