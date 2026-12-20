@@ -9,6 +9,7 @@ struct ImageDisplayColors {
     background: &'static str,
     text: &'static str,
     primary: &'static str,
+    on_primary: &'static str,
     border: &'static str,
     hash_bg: &'static str,
     secondary_text: &'static str,
@@ -18,7 +19,8 @@ struct ImageDisplayColors {
 const LIGHT_IMAGE_COLORS: ImageDisplayColors = ImageDisplayColors {
     background: "#f5f5f5",
     text: "#333333",
-    primary: "#007bff",
+    primary: "#0062cc",
+    on_primary: "white",
     border: "#ddd",
     hash_bg: "#f8f9fa",
     secondary_text: "#666",
@@ -29,6 +31,7 @@ const DARK_IMAGE_COLORS: ImageDisplayColors = ImageDisplayColors {
     background: "#1e1e1e",
     text: "#e0e0e0",
     primary: "#bb86fc",
+    on_primary: "#121212",
     border: "#444",
     hash_bg: "#2d2d2d",
     secondary_text: "#aaa",
@@ -72,6 +75,9 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     if is_expanded {
                                         html! {
                                             <div
+                                                role="dialog"
+                                                aria-modal="true"
+                                                aria-label="Image view"
                                                 style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; display: flex; align-items: center; justify-content: center;"
                                                 onclick={on_image_click.clone()}
                                             >
@@ -87,14 +93,20 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     }
                                 }
                                 <div style="text-align: center;">
-                                    <img
+                                    <button
+                                        type="button"
+                                        aria-label="Expand image"
+                                        onclick={on_image_click}
+                                        style="background: none; border: none; padding: 0; cursor: pointer;"
+                                    >
+                                        <img
                                         src={data.data_url.clone()}
                                         alt={data.name.clone()}
                                         style={format!("max-width: 300px; height: auto; border-radius: 4px; cursor: pointer; transition: transform 0.2s ease; {}",
                                             if is_expanded { "" } else { "box-shadow: 0 2px 8px rgba(0,0,0,0.1);" })}
-                                        onclick={on_image_click}
                                     />
-                                    <p style="margin: 10px 0 0 0; color: #666; font-size: 14px;">{"Click image to expand"}</p>
+                                    </button>
+                                    <p style={format!("margin: 10px 0 0 0; color: {}; font-size: 14px;", colors.secondary_text)}>{"Click image to expand"}</p>
                                 </div>
                             </>
                         }
@@ -113,7 +125,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     }
                                 </div>
                                 <p style="font-size: 16px; margin: 0; color: #666;">{format!("{} file", data.mime_type)}</p>
-                                <p style="font-size: 14px; margin: 8px 0 0 0; color: #999;">{"Preview not available for this file type"}</p>
+                                <p style="font-size: 14px; margin: 8px 0 0 0; color: #666;">{"Preview not available for this file type"}</p>
                             </div>
                         }
                     }
@@ -128,7 +140,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                             html! {
                                 <button
                                     onclick={on_upload_new.clone()}
-                                    style={format!("background: {}; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: background-color 0.2s ease;", colors.primary)}
+                                    style={format!("background: {}; color: {}; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: background-color 0.2s ease;", colors.primary, colors.on_primary)}
                                     class="upload-new-button"
                                 >
                                     {"📁 Upload New File"}
@@ -228,6 +240,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     <strong>{"🔒 Privacy Control:"}</strong>
                                 </div>
                                 <select
+                                    aria-label="GPS precision"
                                     onchange={on_precision_change}
                                     style={format!("width: 100%; padding: 6px; border: 1px solid {}; border-radius: 3px; background: {}; color: {};", colors.border, colors.background, colors.text)}
                                 >
@@ -262,7 +275,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                         <a href={google_url.clone()} target="_blank" style={format!("color: {}; text-decoration: none;", colors.text)}>{"🌍 Google Maps"}</a>
                                         <button
                                             onclick={copy_google}
-                                            style={format!("background: {}; color: white; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.primary)}
+                                            style={format!("background: {}; color: {}; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.primary, colors.on_primary)}
                                             title="Copy Google Maps link"
                                         >
                                             {"📋 Copy"}
@@ -272,7 +285,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                         <a href={apple_url.clone()} target="_blank" style={format!("color: {}; text-decoration: none;", colors.text)}>{"🍎 Apple Maps"}</a>
                                         <button
                                             onclick={copy_apple}
-                                            style={format!("background: {}; color: white; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.primary)}
+                                            style={format!("background: {}; color: {}; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.primary, colors.on_primary)}
                                             title="Copy Apple Maps link"
                                         >
                                             {"📋 Copy"}
@@ -282,7 +295,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                         <a href={osm_url.clone()} target="_blank" style={format!("color: {}; text-decoration: none;", colors.text)}>{"🗺️ OpenStreetMap"}</a>
                                         <button
                                             onclick={copy_osm}
-                                            style={format!("background: {}; color: white; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.primary)}
+                                            style={format!("background: {}; color: {}; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.primary, colors.on_primary)}
                                             title="Copy OpenStreetMap link"
                                         >
                                             {"📋 Copy"}

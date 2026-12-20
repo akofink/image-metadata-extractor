@@ -526,7 +526,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                 <div>
                     <button
                         onclick={on_save_profile_click}
-                        style="border: none; padding: 5px 10px; border-radius: 4px; background: #28a745; color: white; cursor: pointer; font-size: 12px;"
+                        style="border: none; padding: 5px 10px; border-radius: 4px; background: #1e7e34; color: white; cursor: pointer; font-size: 12px;"
                     >
                         {if *show_profile_save { "✕ Cancel" } else { "💾 Save Current Selection" }}
                     </button>
@@ -558,7 +558,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                                     }
                                     <button
                                         onclick={on_save_profile_submit}
-                                        style="border: none; padding: 6px 12px; border-radius: 4px; background: #28a745; color: white; cursor: pointer; font-size: 12px;"
+                                        style="border: none; padding: 6px 12px; border-radius: 4px; background: #1e7e34; color: white; cursor: pointer; font-size: 12px;"
                                     >
                                         {"💾 Save Profile"}
                                     </button>
@@ -611,7 +611,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                                     </div>
                                     <div style="display:flex; gap: 8px; flex-wrap: wrap;">
                                         <button style="border:none; padding:6px 10px; border-radius:4px; background:#0d6efd; color:white; cursor:pointer; font-size:12px;" onclick={on_download_json}>{"⬇ JSON (combined)"}</button>
-                                        <button style="border:none; padding:6px 10px; border-radius:4px; background:#28a745; color:white; cursor:pointer; font-size:12px;" onclick={on_download_csv}>{"⬇ CSV (table)"}</button>
+                                        <button style="border:none; padding:6px 10px; border-radius:4px; background:#1e7e34; color:white; cursor:pointer; font-size:12px;" onclick={on_download_csv}>{"⬇ CSV (table)"}</button>
                                         <button style="border:none; padding:6px 10px; border-radius:4px; background:#6c757d; color:white; cursor:pointer; font-size:12px;" onclick={on_download_txt}>{"⬇ TXT (concat)"}</button>
                                     </div>
                                 </div>
@@ -695,7 +695,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                         disabled={!has_anything_to_export}
                         style={format!("border: none; padding: 6px 12px; border-radius: 4px 0 0 4px; font-weight: bold; font-size: 12px; {}",
                             if has_anything_to_export {
-                                "background: #007bff; color: white; cursor: pointer;"
+                                "background: #0062cc; color: white; cursor: pointer;"
                             } else {
                                 "background: #6c757d; color: #aaa; cursor: not-allowed;"
                             }
@@ -706,7 +706,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                     <button title="Copy JSON to clipboard"
                         onclick={if has_anything_to_export { copy_json.clone() } else { Callback::noop() }}
                         disabled={!has_anything_to_export}
-                        style={format!("border: 1px solid #007bff; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #007bff; font-size: 14px; {}",
+                        style={format!("border: 1px solid #0062cc; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #0062cc; font-size: 14px; {}",
                             if has_anything_to_export { "cursor: pointer;" } else { "cursor: not-allowed; color: #aaa; border-color: #6c757d;" }
                         )}
                     >
@@ -721,7 +721,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                         disabled={!has_anything_to_export}
                         style={format!("border: none; padding: 6px 12px; border-radius: 4px 0 0 4px; font-weight: bold; font-size: 12px; {}",
                             if has_anything_to_export {
-                                "background: #28a745; color: white; cursor: pointer;"
+                                "background: #1e7e34; color: white; cursor: pointer;"
                             } else {
                                 "background: #6c757d; color: #aaa; cursor: not-allowed;"
                             }
@@ -732,7 +732,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                     <button title="Copy CSV to clipboard"
                         onclick={if has_anything_to_export { copy_csv.clone() } else { Callback::noop() }}
                         disabled={!has_anything_to_export}
-                        style={format!("border: 1px solid #28a745; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #28a745; font-size: 14px; {}",
+                        style={format!("border: 1px solid #1e7e34; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #1e7e34; font-size: 14px; {}",
                             if has_anything_to_export { "cursor: pointer;" } else { "cursor: not-allowed; color: #aaa; border-color: #6c757d;" }
                         )}
                     >
@@ -794,7 +794,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                         onclick={if has_anything_to_export { export_yaml.clone() } else { Callback::noop() }}
                         disabled={!has_anything_to_export}
                         style={format!("border: none; padding: 6px 12px; border-radius: 4px 0 0 4px; font-weight: bold; font-size: 12px; {}",
-                            if has_anything_to_export { "background: #20c997; color: white; cursor: pointer;" } else { "background: #6c757d; color: #aaa; cursor: not-allowed;" }
+                            if has_anything_to_export { "background: #117a5b; color: white; cursor: pointer;" } else { "background: #6c757d; color: #aaa; cursor: not-allowed;" }
                         )}
                     >
                         {"🧾 YAML"}
@@ -802,7 +802,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                     <button title="Copy YAML to clipboard"
                         onclick={if has_anything_to_export { copy_yaml.clone() } else { Callback::noop() }}
                         disabled={!has_anything_to_export}
-                        style={format!("border: 1px solid #20c997; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #20c997; font-size: 14px; {}",
+                        style={format!("border: 1px solid #117a5b; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #117a5b; font-size: 14px; {}",
                             if has_anything_to_export { "cursor: pointer;" } else { "cursor: not-allowed; color: #aaa; border-color: #6c757d;" }
                         )}
                     >
@@ -816,7 +816,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                         onclick={if has_anything_to_export { export_xml.clone() } else { Callback::noop() }}
                         disabled={!has_anything_to_export}
                         style={format!("border: none; padding: 6px 12px; border-radius: 4px 0 0 4px; font-weight: bold; font-size: 12px; {}",
-                            if has_anything_to_export { "background: #17a2b8; color: white; cursor: pointer;" } else { "background: #6c757d; color: #aaa; cursor: not-allowed;" }
+                            if has_anything_to_export { "background: #117a8b; color: white; cursor: pointer;" } else { "background: #6c757d; color: #aaa; cursor: not-allowed;" }
                         )}
                     >
                         {"🧩 XML"}
@@ -824,7 +824,7 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
                     <button title="Copy XML to clipboard"
                         onclick={if has_anything_to_export { copy_xml.clone() } else { Callback::noop() }}
                         disabled={!has_anything_to_export}
-                        style={format!("border: 1px solid #17a2b8; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #17a2b8; font-size: 14px; {}",
+                        style={format!("border: 1px solid #117a8b; padding: 6px 8px; border-radius: 0 4px 4px 0; font-weight: bold; background: white; color: #117a8b; font-size: 14px; {}",
                             if has_anything_to_export { "cursor: pointer;" } else { "cursor: not-allowed; color: #aaa; border-color: #6c757d;" }
                         )}
                     >

@@ -9,6 +9,7 @@ struct MetadataColors {
     background: &'static str,
     text: &'static str,
     primary: &'static str,
+    on_accent: &'static str,
     secondary: &'static str,
     border: &'static str,
     section_bg: &'static str,
@@ -17,8 +18,9 @@ struct MetadataColors {
 const LIGHT_METADATA_COLORS: MetadataColors = MetadataColors {
     background: "#f0f8ff",
     text: "#333333",
-    primary: "#007bff",
-    secondary: "#28a745",
+    primary: "#0062cc",
+    on_accent: "white",
+    secondary: "#1e7e34",
     border: "#ddd",
     section_bg: "#f9f9f9",
 };
@@ -27,6 +29,7 @@ const DARK_METADATA_COLORS: MetadataColors = MetadataColors {
     background: "#1e1e1e",
     text: "#e0e0e0",
     primary: "#bb86fc",
+    on_accent: "#121212",
     secondary: "#03dac6",
     border: "#444",
     section_bg: "#2d2d2d",
@@ -112,7 +115,7 @@ pub fn metadata_display(props: &MetadataDisplayProps) -> Html {
                                     on_change.emit(all_keys.clone());
                                 })
                             }}
-                            style={format!("background: {}; color: white; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.secondary)}
+                            style={format!("background: {}; color: {}; border: none; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 11px;", colors.secondary, colors.on_accent)}
                         >
                             {"Select All"}
                         </button>
@@ -131,7 +134,7 @@ pub fn metadata_display(props: &MetadataDisplayProps) -> Html {
                     <button
                         onclick={props.on_toggle_explanations.clone()}
                         title={if show_explanations { "Hide explanations for common metadata fields" } else { "Show helpful explanations for common metadata fields" }}
-                        style={format!("background: {}; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 12px;", colors.primary)}
+                        style={format!("background: {}; color: {}; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 12px;", colors.primary, colors.on_accent)}
                     >
                         {if show_explanations { "Hide Info" } else { "Show Info" }}
                     </button>
@@ -167,7 +170,7 @@ pub fn metadata_display(props: &MetadataDisplayProps) -> Html {
                                                     on_change.emit(new_selection);
                                                 })
                                             }}
-                                            style={format!("background: {}; color: white; border: none; padding: 2px 6px; border-radius: 2px; cursor: pointer; font-size: 10px;", colors.secondary)}
+                                            style={format!("background: {}; color: {}; border: none; padding: 2px 6px; border-radius: 2px; cursor: pointer; font-size: 10px;", colors.secondary, colors.on_accent)}
                                         >
                                             {"All"}
                                         </button>
@@ -217,6 +220,7 @@ pub fn metadata_display(props: &MetadataDisplayProps) -> Html {
                                                 <div style="display: flex; align-items: flex-start; gap: 12px;">
                                                     <input
                                                         type="checkbox"
+                                                        aria-label={format!("Include {key} in export")}
                                                         checked={is_selected}
                                                         onchange={on_checkbox_change}
                                                         style="margin-top: 2px;"

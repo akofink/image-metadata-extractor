@@ -115,8 +115,8 @@ pub fn privacy_risk_warning(props: &PrivacyRiskWarningProps) -> Html {
                     {"Risk Level: "}{level_text}
                 </span>
                 <span style={format!(
-                    "background: {}; border: 1px solid {}; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;",
-                    colors.border, colors.border
+                    "border: 2px solid {}; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;",
+                    colors.border
                 )}>
                     {format!("Score: {}/100", risk.score)}
                 </span>

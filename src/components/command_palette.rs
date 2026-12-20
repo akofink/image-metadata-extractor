@@ -49,7 +49,7 @@ const LIGHT_PALETTE_COLORS: PaletteColors = PaletteColors {
     selected_bg: "#f0f8ff",
     shortcut_bg: "#f5f5f5",
     shortcut_text: "#666",
-    description: "#888",
+    description: "#666",
 };
 
 const DARK_PALETTE_COLORS: PaletteColors = PaletteColors {
@@ -83,6 +83,7 @@ pub fn command_palette(props: &CommandPaletteProps) -> Html {
     let search_query = use_state(String::new);
     let selected_index = use_state(|| 0);
     let input_ref = use_node_ref();
+    let selected_ref = use_node_ref();
 
     let colors = match props.theme {
         Theme::Light => LIGHT_PALETTE_COLORS,
@@ -263,6 +264,18 @@ pub fn command_palette(props: &CommandPaletteProps) -> Html {
         }
     });
 
+    // Keep the selected command visible while the arrow keys move through the list.
+    use_effect_with(
+        (*selected_index, selected_ref.clone()),
+        |(_, selected_ref)| {
+            if let Some(item) = selected_ref.cast::<web_sys::Element>() {
+                let options = web_sys::ScrollIntoViewOptions::new();
+                options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+                item.scroll_into_view_with_scroll_into_view_options(&options);
+            }
+        },
+    );
+
     // Handle keyboard navigation
     let on_keydown = {
         let selected_index = selected_index.clone();
@@ -328,7 +341,7 @@ pub fn command_palette(props: &CommandPaletteProps) -> Html {
             style={format!("position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: {}; z-index: 2000; display: flex; align-items: flex-start; justify-content: center; padding-top: 20vh;", colors.overlay)}
             onclick={overlay_click}
         >
-            <div style={format!("background: {}; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); border: 1px solid {}; width: 90%; max-width: 600px; max-height: 60vh; display: flex; flex-direction: column;", colors.background, colors.border)}>
+            <div role="dialog" aria-modal="true" aria-label="Command palette" style={format!("background: {}; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); border: 1px solid {}; width: 90%; max-width: 600px; max-height: 60vh; display: flex; flex-direction: column;", colors.background, colors.border)}>
                 <div style="padding: 16px; border-bottom: 1px solid {colors.border};">
                     <input
                         ref={input_ref}
@@ -364,6 +377,7 @@ pub fn command_palette(props: &CommandPaletteProps) -> Html {
                                 html! {
                                     <div
                                         key={cmd.id.clone()}
+                                        ref={if is_selected { selected_ref.clone() } else { NodeRef::default() }}
                                         onclick={on_click}
                                         style={format!("padding: 12px 16px; cursor: pointer; background: {}; border-left: 3px solid {}; display: flex; justify-content: space-between; align-items: center;",
                                             item_bg,
