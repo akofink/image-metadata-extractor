@@ -1,5 +1,6 @@
 //! Allows users to download selected metadata in various formats.
 
+use crate::components::command_palette::CommandAction;
 use crate::export::{
     generate_csv, generate_csv_batch, generate_json_batch, generate_md, generate_txt,
     generate_txt_batch, generate_xml, generate_yaml,
@@ -10,6 +11,49 @@ use crate::utils::{copy_to_clipboard, download_file};
 use std::collections::HashSet;
 use std::rc::Rc;
 use yew::prelude::*;
+
+/// Download or copy the selected metadata for an export or copy command.
+/// Other commands are ignored.
+pub fn run_export_command(
+    action: &CommandAction,
+    data: &ImageData,
+    selected_metadata: &HashSet<String>,
+    preferences: &UserPreferences,
+) {
+    let filtered_data = data.filter_metadata(
+        selected_metadata,
+        preferences.include_basic_info,
+        preferences.include_gps,
+    );
+    let (content, extension, mime_type) = match action {
+        CommandAction::ExportJson | CommandAction::CopyJson => {
+            let Ok(json) = serde_json::to_string_pretty(&filtered_data) else {
+                return;
+            };
+            (json, "json", "application/json")
+        }
+        CommandAction::ExportCsv | CommandAction::CopyCsv => {
+            (generate_csv(&filtered_data), "csv", "text/csv")
+        }
+        CommandAction::ExportTxt | CommandAction::CopyTxt => {
+            (generate_txt(&filtered_data), "txt", "text/plain")
+        }
+        _ => return,
+    };
+
+    if matches!(
+        action,
+        CommandAction::CopyJson | CommandAction::CopyCsv | CommandAction::CopyTxt
+    ) {
+        copy_to_clipboard(&content);
+    } else {
+        download_file(
+            &content,
+            &format!("{}_filtered_metadata.{extension}", data.name),
+            mime_type,
+        );
+    }
+}
 
 struct ExportColors {
     background: &'static str,
