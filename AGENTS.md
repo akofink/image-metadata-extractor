@@ -154,7 +154,7 @@ The build process generates the `pkg/` directory containing:
 ## Supported Features
 
 ### Image Processing
-- **Image Formats**: JPEG (full EXIF), PNG, GIF, WebP, TIFF, HEIF, SVG, PDF
+- **Image Formats**: JPEG (full EXIF), PNG, GIF, WebP, TIFF, HEIF, SVG; PDF (file details only, no cleaning)
 - **Metadata Extraction**: Camera settings, timestamps, GPS location, technical specifications
 - **Privacy Cleaning**: Complete metadata removal via binary stream processing (little_exif library)
 - **Format Detection**: Automatic MIME type detection and format validation
@@ -232,7 +232,7 @@ The build process generates the `pkg/` directory containing:
 ### Privacy Features (Latest)
 - Binary stream-based image cleaning for complete metadata removal using little_exif library
 - Lossless metadata stripping preserving original image quality
-- Support for multiple image formats (JPEG, PNG, GIF, WebP, TIFF, HEIF, SVG, PDF)
+- Support for multiple image formats (JPEG, PNG, GIF, WebP, TIFF, SVG)
 - Browser-native downloads with cleaned filenames
 
 ### Web API Optimizations (Latest)
