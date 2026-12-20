@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/block-analytics';
+import { readFile } from 'node:fs/promises';
 import path from 'path';
 
 /**
@@ -144,6 +145,33 @@ test.describe('Batch Downloads', () => {
       // Don't fail immediately - batch mode might not be implemented for all browsers
       console.log('No batch download functionality found - this may be expected for some browsers');
     }
+  });
+
+  test('keeps different photos with the same filename in the cleaned ZIP', async ({ page }, testInfo) => {
+    const fileInput = page.locator('input[type="file"][accept*="image"]');
+    const photos = ['with-metadata.jpg', 'simple.jpg'];
+    await fileInput.setInputFiles(await Promise.all(photos.map(async (photo) => ({
+      name: 'photo.jpg',
+      mimeType: 'image/jpeg',
+      buffer: await readFile(path.join(__dirname, 'fixtures', photo)),
+    }))));
+    await expect(page.getByText('Image 1 of 2', { exact: true })).toBeVisible();
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Download All as ZIP/ }).click(),
+    ]);
+    const zipPath = testInfo.outputPath('cleaned_images.zip');
+    await download.saveAs(zipPath);
+
+    await page.reload();
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    await expect(page.getByText('Image 1 of 2', { exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'photo_cleaned.jpg', exact: true }))
+      .toHaveJSProperty('naturalWidth', 100);
+    await page.getByRole('button', { name: /Next/ }).click();
+    await expect(page.getByRole('img', { name: 'photo_cleaned_2.jpg', exact: true }))
+      .toHaveJSProperty('naturalWidth', 50);
   });
 
   test('should show batch cleaning progress', async ({ page }) => {
