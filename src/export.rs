@@ -20,6 +20,22 @@ fn xml_escape(s: &str) -> String {
     out
 }
 
+/// Quote a string as a YAML double-quoted scalar. A JSON string is one, except
+/// that YAML also forbids some control characters JSON leaves as they are.
+fn yaml_quote(s: &str) -> String {
+    let json = serde_json::Value::from(s).to_string();
+    let mut out = String::with_capacity(json.len());
+    for ch in json.chars() {
+        match ch {
+            '\u{7f}'..='\u{9f}' | '\u{fffe}' | '\u{ffff}' => {
+                let _ = write!(out, "\\u{:04x}", u32::from(ch));
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 fn sorted_exif_pairs(data: &ImageData) -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = data
         .exif_data
@@ -36,7 +52,10 @@ pub fn generate_csv(data: &ImageData) -> String {
     csv.push_str("Property,Value\n");
 
     // Basic file info
-    csv.push_str(&format!("Filename,\"{}\"\n", data.name));
+    csv.push_str(&format!(
+        "Filename,\"{}\"\n",
+        data.name.replace('"', "\"\"")
+    ));
     csv.push_str(&format!("File Size,{}\n", format_file_size(data.size)));
 
     if let (Some(width), Some(height)) = (data.width, data.height) {
@@ -170,7 +189,7 @@ pub fn generate_md(data: &ImageData) -> String {
 /// Generate a YAML document (deterministic ordering).
 pub fn generate_yaml(data: &ImageData) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "name: {}", data.name);
+    let _ = writeln!(out, "name: {}", yaml_quote(&data.name));
     let _ = writeln!(out, "size: {}", data.size);
     if let (Some(w), Some(h)) = (data.width, data.height) {
         let _ = writeln!(out, "dimensions: \"{}x{}\"", w, h);
@@ -183,12 +202,7 @@ pub fn generate_yaml(data: &ImageData) -> String {
     if !data.exif_data.is_empty() {
         out.push_str("exif:\n");
         for (k, v) in sorted_exif_pairs(data) {
-            let _ = writeln!(
-                out,
-                "  \"{}\": \"{}\"",
-                k.replace('"', "\\\""),
-                v.replace('"', "\\\"")
-            );
+            let _ = writeln!(out, "  {}: {}", yaml_quote(&k), yaml_quote(&v));
         }
     }
     out

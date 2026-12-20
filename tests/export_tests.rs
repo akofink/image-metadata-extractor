@@ -289,3 +289,25 @@ fn test_generate_txt_complete_report() {
     assert!(txt.contains("Make: Apple"));
     assert!(txt.contains("Model: iPhone 12"));
 }
+
+#[test]
+fn test_generate_csv_doubles_quotes_in_filename() {
+    let data = ImageData {
+        name: "say \"hi\", ok.jpg".to_string(),
+        size: 1024,
+        mime_type: "image/jpeg".to_string(),
+        data_url: String::new(),
+        width: None,
+        height: None,
+        exif_data: HashMap::new(),
+        gps_coords: None,
+        sha256_hash: None,
+    };
+
+    let csv = generate_csv(&data);
+
+    assert!(
+        csv.contains("Filename,\"say \"\"hi\"\", ok.jpg\"\n"),
+        "{csv}"
+    );
+}
