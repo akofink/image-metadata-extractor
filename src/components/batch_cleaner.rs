@@ -4,6 +4,7 @@ use crate::binary_cleaner::BinaryCleaner;
 use crate::types::{ImageData, Theme};
 use crate::utils::download_binary_file;
 use base64::{Engine as _, engine::general_purpose};
+use std::collections::HashMap;
 use std::io::{Cursor, Write as _};
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
@@ -86,6 +87,7 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
 
                 let mut success_count = 0;
                 let mut error_count = 0;
+                let mut filename_counts = HashMap::new();
 
                 for image_data in &batch_items {
                     let data_url = &image_data.data_url;
@@ -137,13 +139,20 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
                         };
                         match BinaryCleaner::clean_metadata(&file_bytes, file_extension) {
                             Ok(cleaned_bytes) => {
-                                // Create cleaned filename
-                                let cleaned_filename = filename
-                                    .strip_suffix(&format!(".{}", file_extension))
-                                    .unwrap_or(filename)
-                                    .to_string()
-                                    + "_cleaned."
-                                    + file_extension;
+                                let stem = filename
+                                    .rsplit_once('.')
+                                    .map_or(filename.as_str(), |(stem, _)| stem);
+                                let count =
+                                    filename_counts.entry((stem, file_extension)).or_insert(0);
+                                *count += 1;
+
+                                // Number repeated names after the marker so they cannot collide with
+                                // the first output for a different original filename.
+                                let cleaned_filename = if *count == 1 {
+                                    format!("{stem}_cleaned.{file_extension}")
+                                } else {
+                                    format!("{stem}_cleaned_{count}.{file_extension}")
+                                };
 
                                 // Add file to ZIP
                                 if zip.start_file(cleaned_filename, options).is_ok() {
