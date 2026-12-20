@@ -181,7 +181,7 @@ pub fn image_cleaner(props: &ImageCleanerProps) -> Html {
                     {"High-performance binary metadata removal preserves original file quality"}
                 </div>
                 <div style={format!("font-size: 12px; color: {};", colors.info_text)}>
-                    {"Fully supports JPEG, PNG, WebP, GIF, TIFF, PDF, SVG. HEIC/HEIF support coming soon."}
+                    {"Fully supports JPEG, PNG, WebP, GIF, TIFF, SVG. PDF files cannot be cleaned. HEIC/HEIF support coming soon."}
                 </div>
             </div>
 

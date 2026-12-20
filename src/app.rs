@@ -783,7 +783,7 @@ pub fn app() -> Html {
                                             {"🗜️ Upload ZIP Archive"}
                                         </button>
                                     </div>
-                                    <p style="font-size: 14px; margin-top: 16px; margin-bottom: 0;">{"Supports images, PDFs, SVGs, and ZIP archives"}</p>
+                                    <p style="font-size: 14px; margin-top: 16px; margin-bottom: 0;">{"Supports images, SVGs, and ZIP archives. PDFs show file details only and cannot be cleaned."}</p>
                                 </div>
                             }
                         }

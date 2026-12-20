@@ -178,3 +178,13 @@ test.describe('Image Cleaning Safety', () => {
     }
   });
 });
+test('the page does not claim to clean PDFs', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('PDFs show file details only and cannot be cleaned.')).toBeVisible();
+  await page
+    .locator('input[type="file"][accept*="image"]')
+    .setInputFiles({ name: 'doc.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n') });
+  const claim = page.getByText(/^Fully supports/);
+  await expect(claim).toContainText('PDF files cannot be cleaned.');
+  await expect(claim).not.toHaveText(/Fully supports[^.]*PDF/);
+});
