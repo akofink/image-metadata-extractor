@@ -54,6 +54,29 @@ const DARK_THEME: AppColors = AppColors {
     placeholder_border: "#444",
 };
 
+/// Return whether the element edits text, so it must receive typed keys itself.
+fn is_text_entry(element: &web_sys::Element) -> bool {
+    match element.tag_name().to_ascii_lowercase().as_str() {
+        "textarea" | "select" => true,
+        "input" => !matches!(
+            element.get_attribute("type").as_deref(),
+            Some("button" | "checkbox" | "radio" | "range" | "reset" | "submit")
+        ),
+        _ => element
+            .dyn_ref::<web_sys::HtmlElement>()
+            .is_some_and(|html_element| html_element.is_content_editable()),
+    }
+}
+
+/// Return whether Space already has a meaning on the element.
+fn handles_space(element: &web_sys::Element) -> bool {
+    is_text_entry(element)
+        || matches!(
+            element.tag_name().to_ascii_lowercase().as_str(),
+            "button" | "input"
+        )
+}
+
 #[function_component(App)]
 pub fn app() -> Html {
     let image_data = use_state(|| None::<ImageData>);
@@ -112,24 +135,23 @@ pub fn app() -> Html {
                     move |event| {
                         let event = event.dyn_ref::<web_sys::KeyboardEvent>().unwrap();
                         let ctrl_or_cmd = event.ctrl_key() || event.meta_key();
+                        let target = event
+                            .target()
+                            .and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+                        let typing = target.as_ref().is_some_and(is_text_entry);
+                        let space_taken = target.as_ref().is_some_and(handles_space);
 
                         match event.key().as_str() {
                             "k" | "K" if ctrl_or_cmd => {
                                 event.prevent_default();
                                 command_palette_visible.set(true);
                             }
-                            " " if !*command_palette_visible && image_data.is_some() => {
-                                // Only handle space if not typing in an input and we have an image
-                                if let Some(active_element) = web_sys::window()
-                                    .and_then(|w| w.document())
-                                    .and_then(|d| d.active_element())
-                                {
-                                    let tag_name = active_element.tag_name().to_lowercase();
-                                    if tag_name != "input" && tag_name != "textarea" {
-                                        event.prevent_default();
-                                        is_expanded.set(!*is_expanded);
-                                    }
-                                }
+                            " " if !space_taken
+                                && !*command_palette_visible
+                                && image_data.is_some() =>
+                            {
+                                event.prevent_default();
+                                is_expanded.set(!*is_expanded);
                             }
                             "o" if ctrl_or_cmd => {
                                 event.prevent_default();
@@ -137,7 +159,7 @@ pub fn app() -> Html {
                                     trigger.emit(());
                                 }
                             }
-                            "a" if ctrl_or_cmd && image_data.is_some() => {
+                            "a" if ctrl_or_cmd && !typing && image_data.is_some() => {
                                 event.prevent_default();
                                 if let Some(data) = &*image_data {
                                     let all_keys: HashSet<String> =
@@ -145,11 +167,11 @@ pub fn app() -> Html {
                                     selected_metadata.set(all_keys);
                                 }
                             }
-                            "d" if ctrl_or_cmd && image_data.is_some() => {
+                            "d" if ctrl_or_cmd && !typing && image_data.is_some() => {
                                 event.prevent_default();
                                 selected_metadata.set(HashSet::new());
                             }
-                            "?" if image_data.is_some() => {
+                            "?" if !typing && image_data.is_some() => {
                                 event.prevent_default();
                                 let mut new_prefs = (*preferences).clone();
                                 new_prefs.update_and_save(|prefs| {
