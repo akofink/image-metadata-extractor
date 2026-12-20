@@ -77,6 +77,8 @@ This application allows users to upload images and extract comprehensive metadat
 - **`Cmd/Ctrl + Shift + 2`**: Copy as CSV
 - **`Cmd/Ctrl + Shift + 3`**: Copy as Text
 
+In text fields and drop-downs, `?`, `Cmd/Ctrl + A` and `Cmd/Ctrl + D` keep their normal behavior. `Space` also keeps its normal behavior on buttons and checkboxes.
+
 ### 🔍 **Forensic & Security Features**
 - **SHA-256 file hashing**: Cryptographic fingerprints for file integrity verification
 - **Provenance tracking**: Unique file identifiers for chain of custody
