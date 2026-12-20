@@ -29,7 +29,7 @@ test.describe('File Upload', () => {
 
   test('should display the upload interface on load', async ({ page }) => {
     // Verify the main heading is present
-    await expect(page.locator('h1')).toContainText('File Metadata Extractor');
+    await expect(page.locator('h1')).toContainText('Image Metadata Extractor');
 
     // Verify the upload images button is visible
     const uploadButton = page.locator('button:has-text("Upload images")');
