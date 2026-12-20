@@ -285,6 +285,20 @@ pub fn app() -> Html {
     let batch_items = use_state(Vec::<Rc<ImageData>>::new);
     let batch_index = use_state(|| 0usize);
 
+    // Release the previews that nothing shows any more.
+    let preview_urls = use_mut_ref(HashSet::<String>::new);
+    {
+        let shown = image_data.as_ref().map(|data| data.data_url.clone());
+        let batch: Vec<String> = batch_items.iter().map(|i| i.data_url.clone()).collect();
+        use_effect_with((shown, batch), move |(shown, batch)| {
+            let live: HashSet<String> = shown.iter().chain(batch).cloned().collect();
+            for url in preview_urls.borrow().difference(&live) {
+                let _ = web_sys::Url::revoke_object_url(url);
+            }
+            *preview_urls.borrow_mut() = live;
+        });
+    }
+
     let on_file_loaded = {
         let image_data = image_data.clone();
         let is_expanded = is_expanded.clone();
@@ -357,7 +371,12 @@ pub fn app() -> Html {
         let batch_in_progress = batch_in_progress.clone();
         let batch_processed = batch_processed.clone();
         let batch_total = batch_total.clone();
+        let error_message = error_message.clone();
         Callback::from(move |(processed, total): (usize, usize)| {
+            // A new import starts, so the previous one's error no longer applies.
+            if processed == 0 {
+                error_message.set(None);
+            }
             batch_in_progress.set(total > 0 && processed < total);
             batch_processed.set(processed);
             batch_total.set(total);
@@ -677,6 +696,7 @@ pub fn app() -> Html {
                                         on_gps_precision_change={gps_precision.setter()}
                                         on_image_click={on_image_click}
                                         on_upload_new={Some(on_upload_new)}
+                                        on_upload_archive={on_upload_archive.clone()}
                                         theme={*theme}
                                     />
 
@@ -757,7 +777,7 @@ pub fn app() -> Html {
                                             {"📷 Upload Images"}
                                         </button>
                                         <button
-                                            onclick={on_upload_archive}
+                                            onclick={on_upload_archive.clone()}
                                             style={button_style}
                                             onmouseenter={Callback::from(|e: MouseEvent| {
                                                 if let Some(target) = e.target_dyn_into::<web_sys::HtmlElement>() {

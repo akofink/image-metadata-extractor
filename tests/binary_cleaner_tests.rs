@@ -584,10 +584,10 @@ fn clean_gif_application_extension_with_sub_blocks() {
 
     // Application extension with multiple sub-blocks
     gif.extend_from_slice(&[0x21, 0xFF, 0x0B]); // Application extension + block size
-    gif.extend_from_slice(b"NETSCAPE2.0"); // Application identifier
+    gif.extend_from_slice(b"XMP DataXMP"); // Application identifier
 
     // Sub-block 1
-    gif.extend_from_slice(&[0x03, 0x01, 0x00, 0x00]); // 3 bytes: loop forever
+    gif.extend_from_slice(&[0x03, 0x01, 0x00, 0x00]); // 3 bytes of data
 
     // Sub-block 2
     gif.extend_from_slice(&[0x05, b'h', b'e', b'l', b'l', b'o']); // 5 bytes of data

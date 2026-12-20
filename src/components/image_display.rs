@@ -47,6 +47,7 @@ pub struct ImageDisplayProps {
     pub on_gps_precision_change: Callback<GpsPrecisionLevel>,
     pub on_image_click: Callback<web_sys::MouseEvent>,
     pub on_upload_new: Option<Callback<web_sys::MouseEvent>>,
+    pub on_upload_archive: Callback<web_sys::MouseEvent>,
     pub theme: Theme,
 }
 
@@ -64,11 +65,26 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
         Theme::Dark => DARK_IMAGE_COLORS,
     };
 
+    // The URL the browser failed to draw, so that another file starts afresh.
+    let broken_url = use_state(String::new);
+    let is_broken = *broken_url == data.data_url;
+    let on_preview_error = {
+        let broken_url = broken_url.clone();
+        let url = data.data_url.clone();
+        Callback::from(move |_: Event| broken_url.set(url.clone()))
+    };
+
     html! {
         <div>
             <div style="margin: 20px 0;">
                 {
-                    if data.mime_type.starts_with("image/") && data.mime_type != "image/svg+xml" {
+                    if is_broken {
+                        html! {
+                            <p role="status" style={format!("text-align: center; color: {};", colors.secondary_text)}>
+                                {"No preview: the browser could not decode this file. It may be damaged, or in a format this browser cannot show."}
+                            </p>
+                        }
+                    } else if data.mime_type.starts_with("image/") && data.mime_type != "image/svg+xml" {
                         html! {
                             <>
                                 {
@@ -101,7 +117,8 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     >
                                         <img
                                         src={data.data_url.clone()}
-                                        alt={data.name.clone()}
+                                        onerror={on_preview_error}
+                                            alt={data.name.clone()}
                                         style={format!("max-width: 300px; height: auto; border-radius: 4px; cursor: pointer; transition: transform 0.2s ease; {}",
                                             if is_expanded { "" } else { "box-shadow: 0 2px 8px rgba(0,0,0,0.1);" })}
                                     />
@@ -135,6 +152,13 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
             <div style={format!("background: {}; padding: 15px; border-radius: 4px; margin-bottom: 20px; border: 1px solid {}; color: {};", colors.background, colors.border, colors.text)}>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                     <h3 style="margin: 0;">{"File Information"}</h3>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button
+                        onclick={props.on_upload_archive.clone()}
+                        style={format!("background: {}; color: {}; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px;", colors.primary, colors.on_primary)}
+                    >
+                        {"🗜️ Upload ZIP Archive"}
+                    </button>
                     {
                         if let Some(on_upload_new) = &props.on_upload_new {
                             html! {
@@ -150,6 +174,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                             html! {}
                         }
                     }
+                    </div>
                 </div>
                 <p><strong>{"Name: "}</strong>{&data.name}</p>
                 <p><strong>{"Size: "}</strong>{format_file_size(data.size)}</p>
