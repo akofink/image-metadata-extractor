@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures/block-analytics';
 import type { Page } from '@playwright/test';
+import { readFile } from 'fs/promises';
 import path from 'path';
 
 /**
@@ -109,5 +110,62 @@ test.describe('Keyboard shortcuts and focused controls', () => {
     await expect(expandedImage(page)).toHaveCount(1);
     await page.keyboard.press(' ');
     await expect(expandedImage(page)).toHaveCount(0);
+  });
+});
+
+test.describe('Export and copy shortcuts', () => {
+  test.beforeEach(async ({ page }) => {
+    // Record clipboard writes; reading the real clipboard needs browser permissions.
+    await page.addInitScript(() => {
+      const writes: string[] = [];
+      Object.assign(window, { clipboardWrites: writes });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async (text: string) => void writes.push(text) },
+      });
+    });
+    await page.goto('/');
+    await page
+      .locator('input[type="file"][accept*="image"]')
+      .setInputFiles(path.join(__dirname, 'fixtures', 'with-metadata.jpg'));
+    await expect(page.getByRole('button', { name: /Save Current Selection/ })).toBeVisible({
+      timeout: 10000,
+    });
+  });
+
+  const formats = [
+    { key: '1', extension: 'json', marker: '"exif_data"' },
+    { key: '2', extension: 'csv', marker: 'Property,Value' },
+    { key: '3', extension: 'txt', marker: 'FILE INFORMATION' },
+  ];
+
+  for (const { key, extension, marker } of formats) {
+    test(`Ctrl+${key} downloads ${extension}`, async ({ page }) => {
+      const pending = page.waitForEvent('download', { timeout: 5000 });
+      await page.keyboard.press(`Control+${key}`);
+      const download = await pending;
+
+      expect(download.suggestedFilename()).toBe(`with-metadata.jpg_filtered_metadata.${extension}`);
+      expect(await readFile(await download.path(), 'utf8')).toContain(marker);
+    });
+
+    test(`Ctrl+Shift+${key} copies ${extension}`, async ({ page }) => {
+      await page.keyboard.press(`Control+Shift+Digit${key}`);
+
+      await expect
+        .poll(() => page.evaluate(() => (window as any).clipboardWrites.join('')))
+        .toContain(marker);
+    });
+  }
+
+  test('export shortcuts follow the current field selection', async ({ page }) => {
+    const exportCsv = async () => {
+      const pending = page.waitForEvent('download', { timeout: 5000 });
+      await page.keyboard.press('Control+2');
+      return readFile(await (await pending).path(), 'utf8');
+    };
+    const before = await exportCsv();
+
+    await page.keyboard.press('Control+d');
+    await expect.poll(async () => (await exportCsv()).length).toBeLessThan(before.length);
   });
 });

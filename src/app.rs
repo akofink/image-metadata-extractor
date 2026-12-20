@@ -13,7 +13,7 @@ use crate::components::{
     image_cleaner::ImageCleaner,
     image_display::ImageDisplay,
     metadata_display::MetadataDisplay,
-    metadata_export::MetadataExport,
+    metadata_export::{MetadataExport, run_export_command},
     privacy_risk::PrivacyRiskWarning,
 };
 use crate::preferences::UserPreferences;
@@ -75,6 +75,23 @@ fn handles_space(element: &web_sys::Element) -> bool {
             element.tag_name().to_ascii_lowercase().as_str(),
             "button" | "input"
         )
+}
+
+/// Map a digit key pressed with Ctrl or Cmd to its export or copy command. The
+/// physical key code is used because Shift changes the character of a digit key.
+fn export_shortcut(code: &str, shift: bool) -> Option<CommandAction> {
+    let digit = code
+        .strip_prefix("Digit")
+        .or_else(|| code.strip_prefix("Numpad"))?;
+    match (digit, shift) {
+        ("1", false) => Some(CommandAction::ExportJson),
+        ("2", false) => Some(CommandAction::ExportCsv),
+        ("3", false) => Some(CommandAction::ExportTxt),
+        ("1", true) => Some(CommandAction::CopyJson),
+        ("2", true) => Some(CommandAction::CopyCsv),
+        ("3", true) => Some(CommandAction::CopyTxt),
+        _ => None,
+    }
 }
 
 #[function_component(App)]
@@ -178,6 +195,21 @@ pub fn app() -> Html {
                                     prefs.show_explanations = !prefs.show_explanations;
                                 });
                                 preferences.set(new_prefs);
+                            }
+                            // AltGr reports Ctrl and Alt and types characters on some layouts.
+                            _ if ctrl_or_cmd && !event.alt_key() => {
+                                if let Some(data) = &*image_data
+                                    && let Some(action) =
+                                        export_shortcut(&event.code(), event.shift_key())
+                                {
+                                    event.prevent_default();
+                                    run_export_command(
+                                        &action,
+                                        data,
+                                        &selected_metadata,
+                                        &preferences,
+                                    );
+                                }
                             }
                             _ => {}
                         }
@@ -442,84 +474,14 @@ pub fn app() -> Html {
             CommandAction::DeselectAllMetadata => {
                 selected_metadata.set(HashSet::new());
             }
-            CommandAction::ExportJson => {
+            CommandAction::ExportJson
+            | CommandAction::ExportCsv
+            | CommandAction::ExportTxt
+            | CommandAction::CopyJson
+            | CommandAction::CopyCsv
+            | CommandAction::CopyTxt => {
                 if let Some(data) = &*image_data {
-                    let filtered_data = data.filter_metadata(
-                        &selected_metadata,
-                        preferences.include_basic_info,
-                        preferences.include_gps,
-                    );
-                    if let Ok(json) = serde_json::to_string_pretty(&filtered_data) {
-                        crate::utils::download_file(
-                            &json,
-                            &format!("{}_filtered_metadata.json", data.name),
-                            "application/json",
-                        );
-                    }
-                }
-            }
-            CommandAction::ExportCsv => {
-                if let Some(data) = &*image_data {
-                    let filtered_data = data.filter_metadata(
-                        &selected_metadata,
-                        preferences.include_basic_info,
-                        preferences.include_gps,
-                    );
-                    let csv = crate::export::generate_csv(&filtered_data);
-                    crate::utils::download_file(
-                        &csv,
-                        &format!("{}_filtered_metadata.csv", data.name),
-                        "text/csv",
-                    );
-                }
-            }
-            CommandAction::ExportTxt => {
-                if let Some(data) = &*image_data {
-                    let filtered_data = data.filter_metadata(
-                        &selected_metadata,
-                        preferences.include_basic_info,
-                        preferences.include_gps,
-                    );
-                    let txt = crate::export::generate_txt(&filtered_data);
-                    crate::utils::download_file(
-                        &txt,
-                        &format!("{}_filtered_metadata.txt", data.name),
-                        "text/plain",
-                    );
-                }
-            }
-            CommandAction::CopyJson => {
-                if let Some(data) = &*image_data {
-                    let filtered_data = data.filter_metadata(
-                        &selected_metadata,
-                        preferences.include_basic_info,
-                        preferences.include_gps,
-                    );
-                    if let Ok(json) = serde_json::to_string_pretty(&filtered_data) {
-                        crate::utils::copy_to_clipboard(&json);
-                    }
-                }
-            }
-            CommandAction::CopyCsv => {
-                if let Some(data) = &*image_data {
-                    let filtered_data = data.filter_metadata(
-                        &selected_metadata,
-                        preferences.include_basic_info,
-                        preferences.include_gps,
-                    );
-                    let csv = crate::export::generate_csv(&filtered_data);
-                    crate::utils::copy_to_clipboard(&csv);
-                }
-            }
-            CommandAction::CopyTxt => {
-                if let Some(data) = &*image_data {
-                    let filtered_data = data.filter_metadata(
-                        &selected_metadata,
-                        preferences.include_basic_info,
-                        preferences.include_gps,
-                    );
-                    let txt = crate::export::generate_txt(&filtered_data);
-                    crate::utils::copy_to_clipboard(&txt);
+                    run_export_command(&action, data, &selected_metadata, &preferences);
                 }
             }
         })
