@@ -174,27 +174,16 @@ test.describe('Batch Downloads', () => {
       .toHaveJSProperty('naturalWidth', 50);
   });
 
-  test('should show batch cleaning progress', async ({ page }) => {
+  test('clears batch progress once all files are processed', async ({ page }) => {
     // Upload multiple files to trigger batch mode
     const fileInput = page.locator('input[type="file"][accept*="image"]');
     const filePath = path.join(__dirname, 'fixtures', 'with-metadata.jpg');
     await fileInput.setInputFiles([filePath, filePath, filePath, filePath]);
-    
-    // Wait for processing
-    await expect(page.locator('text=with-metadata.jpg').first()).toBeVisible({ timeout: 15000 });
-    
-    // Look for batch progress indicators
-    const progressElements = page.locator('[data-testid="batch-progress"]').or(page.locator('text=/processing|cleaning|progress/i'));
-    
-    if (await progressElements.first().isVisible()) {
-      await expect(progressElements.first()).toBeVisible();
-    }
-    
-    // Look for batch-specific UI elements
-    const batchUI = page.locator('text=/batch|multiple.*files|(\d+).*files/i');
-    if (await batchUI.first().isVisible()) {
-      await expect(batchUI.first()).toBeVisible();
-    }
+
+    // The progress panel is only rendered while files are processing, so assert the settled state.
+    await expect(page.getByText('Image 1 of 4', { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('batch-progress')).toBeHidden();
+    await expect(page.getByRole('button', { name: /Download All as ZIP/ })).toBeEnabled();
   });
 
   test('should handle batch export with multiple files', async ({ page }) => {
