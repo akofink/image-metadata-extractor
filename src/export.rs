@@ -52,11 +52,15 @@ pub fn generate_csv(data: &ImageData) -> String {
     csv.push_str("Property,Value\n");
 
     // Basic file info
-    csv.push_str(&format!(
-        "Filename,\"{}\"\n",
-        data.name.replace('"', "\"\"")
-    ));
-    csv.push_str(&format!("File Size,{}\n", format_file_size(data.size)));
+    if !data.name.is_empty() {
+        csv.push_str(&format!(
+            "Filename,\"{}\"\n",
+            data.name.replace('"', "\"\"")
+        ));
+    }
+    if data.size > 0 {
+        csv.push_str(&format!("File Size,{}\n", format_file_size(data.size)));
+    }
 
     if let (Some(width), Some(height)) = (data.width, data.height) {
         csv.push_str(&format!("Width,{}\n", width));
@@ -99,15 +103,20 @@ pub fn generate_txt(data: &ImageData) -> String {
     txt.push_str("====================\n\n");
 
     // Basic file info
-    txt.push_str("FILE INFORMATION\n");
-    txt.push_str("----------------\n");
-    txt.push_str(&format!("Filename: {}\n", data.name));
-    txt.push_str(&format!("File Size: {}\n", format_file_size(data.size)));
-
-    if let (Some(width), Some(height)) = (data.width, data.height) {
-        txt.push_str(&format!("Dimensions: {}x{} pixels\n", width, height));
+    if !data.name.is_empty() || data.size > 0 {
+        txt.push_str("FILE INFORMATION\n");
+        txt.push_str("----------------\n");
+        if !data.name.is_empty() {
+            txt.push_str(&format!("Filename: {}\n", data.name));
+        }
+        if data.size > 0 {
+            txt.push_str(&format!("File Size: {}\n", format_file_size(data.size)));
+        }
+        if let (Some(width), Some(height)) = (data.width, data.height) {
+            txt.push_str(&format!("Dimensions: {}x{} pixels\n", width, height));
+        }
+        txt.push('\n');
     }
-    txt.push('\n');
 
     // GPS data
     if let Some((lat, lon)) = data.gps_coords {
@@ -149,13 +158,19 @@ pub fn generate_txt(data: &ImageData) -> String {
 pub fn generate_md(data: &ImageData) -> String {
     let mut out = String::new();
     out.push_str("# File Metadata\n\n");
-    out.push_str("## File Information\n");
-    let _ = writeln!(out, "- Filename: {}", data.name);
-    let _ = writeln!(out, "- File Size: {}", format_file_size(data.size));
-    if let (Some(w), Some(h)) = (data.width, data.height) {
-        let _ = writeln!(out, "- Dimensions: {}x{} pixels", w, h);
+    if !data.name.is_empty() || data.size > 0 {
+        out.push_str("## File Information\n");
+        if !data.name.is_empty() {
+            let _ = writeln!(out, "- Filename: {}", data.name);
+        }
+        if data.size > 0 {
+            let _ = writeln!(out, "- File Size: {}", format_file_size(data.size));
+        }
+        if let (Some(w), Some(h)) = (data.width, data.height) {
+            let _ = writeln!(out, "- Dimensions: {}x{} pixels", w, h);
+        }
+        out.push('\n');
     }
-    out.push('\n');
 
     if let Some((lat, lon)) = data.gps_coords {
         out.push_str("## GPS Location\n");
@@ -189,8 +204,12 @@ pub fn generate_md(data: &ImageData) -> String {
 /// Generate a YAML document (deterministic ordering).
 pub fn generate_yaml(data: &ImageData) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "name: {}", yaml_quote(&data.name));
-    let _ = writeln!(out, "size: {}", data.size);
+    if !data.name.is_empty() {
+        let _ = writeln!(out, "name: {}", yaml_quote(&data.name));
+    }
+    if data.size > 0 {
+        let _ = writeln!(out, "size: {}", data.size);
+    }
     if let (Some(w), Some(h)) = (data.width, data.height) {
         let _ = writeln!(out, "dimensions: \"{}x{}\"", w, h);
     }
@@ -213,8 +232,12 @@ pub fn generate_xml(data: &ImageData) -> String {
     let mut out = String::new();
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     out.push_str("<metadata>\n");
-    let _ = writeln!(out, "  <name>{}</name>", xml_escape(&data.name));
-    let _ = writeln!(out, "  <size>{}</size>", data.size);
+    if !data.name.is_empty() {
+        let _ = writeln!(out, "  <name>{}</name>", xml_escape(&data.name));
+    }
+    if data.size > 0 {
+        let _ = writeln!(out, "  <size>{}</size>", data.size);
+    }
     if let (Some(w), Some(h)) = (data.width, data.height) {
         let _ = writeln!(out, "  <dimensions>{}x{}</dimensions>", w, h);
     }
@@ -285,7 +308,7 @@ pub fn generate_csv_batch(items: &[std::rc::Rc<ImageData>]) -> String {
         // Basic columns
         let cols: Vec<Option<String>> = vec![
             Some(item.name.clone()),
-            Some(format_file_size(item.size)),
+            (item.size > 0).then(|| format_file_size(item.size)),
             item.width.map(|w| w.to_string()),
             item.height.map(|h| h.to_string()),
             item.gps_coords.map(|(lat, _)| lat.to_string()),
@@ -326,7 +349,9 @@ pub fn generate_txt_batch(items: &[std::rc::Rc<ImageData>]) -> String {
         if idx > 0 {
             out.push_str("\n----------------------------------------\n\n");
         }
-        let _ = writeln!(out, "# {}", item.name);
+        if !item.name.is_empty() {
+            let _ = writeln!(out, "# {}", item.name);
+        }
         out.push_str(&generate_txt(item));
     }
     out

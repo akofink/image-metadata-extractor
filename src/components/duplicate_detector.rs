@@ -99,7 +99,7 @@ pub fn duplicate_detector(props: &DuplicateDetectorProps) -> Html {
                                     html! {
                                         <li style="font-size: 13px; margin: 2px 0;">
                                             {&item.name}
-                                            <span style="color: #888; font-size: 11px; margin-left: 8px;">
+                                            <span style="font-size: 11px; margin-left: 8px;">
                                                 {format!("({} KB)", item.size / 1024)}
                                             </span>
                                         </li>
@@ -111,7 +111,7 @@ pub fn duplicate_detector(props: &DuplicateDetectorProps) -> Html {
                 }
             })}
 
-            <div style="margin-top: 10px; padding: 8px; background: rgba(0,0,0,0.05); border-radius: 3px; font-size: 12px;">
+            <div style="margin-top: 10px; padding: 8px; border: 1px solid currentColor; border-radius: 3px; font-size: 12px;">
                 <strong>{"💡 Tip: "}</strong>
                 {"These files are byte-for-byte identical. Consider removing duplicates to save space."}
             </div>

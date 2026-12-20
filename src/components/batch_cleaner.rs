@@ -46,7 +46,7 @@ const DARK_BATCH_CLEANER_COLORS: BatchCleanerColors = BatchCleanerColors {
     text: "#b8dce1",
     border: "#2d5a5f",
     info_bg: "rgba(255,255,255,0.1)",
-    info_text: "#aaa",
+    info_text: "#ddd",
     button_bg: "#117a5b",
 };
 

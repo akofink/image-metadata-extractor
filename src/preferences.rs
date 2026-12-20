@@ -142,6 +142,7 @@ impl ExportProfile {
                     "FocalLength",
                     "FNumber",
                     "ISOSpeedRatings",
+                    "PhotographicSensitivity",
                     "ExposureTime",
                     "Software",
                 ]
@@ -193,6 +194,7 @@ impl ExportProfile {
                     "FocalLengthIn35mmFilm",
                     "FNumber",
                     "ISOSpeedRatings",
+                    "PhotographicSensitivity",
                     "ExposureTime",
                     "ExposureProgram",
                     "MeteringMode",
