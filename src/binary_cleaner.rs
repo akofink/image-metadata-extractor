@@ -714,8 +714,14 @@ impl BinaryCleaner {
                 if !is_empty_tag {
                     removing.push(Self::svg_tag_name(token));
                 }
-            } else {
-                kept.push((token, is_tag && !is_end_tag));
+            } else if !token.starts_with(b"<!--") && !token.starts_with(b"<?xpacket") {
+                let is_start_tag = is_tag && !is_end_tag;
+                let token = if is_start_tag {
+                    Self::without_editor_attributes(token)
+                } else {
+                    token.to_vec()
+                };
+                kept.push((token, is_start_tag));
             }
         }
 
@@ -773,24 +779,56 @@ impl BinaryCleaner {
             .unwrap_or_default()
     }
 
+    /// A start tag without the attributes that Inkscape and Sodipodi add, which
+    /// can hold file names and paths.
+    fn without_editor_attributes(tag: &[u8]) -> Vec<u8> {
+        let space = |b: &u8| b.is_ascii_whitespace();
+        let mut cleaned = Vec::with_capacity(tag.len());
+        let mut copied = 0;
+        let mut i = 1 + Self::svg_tag_name(tag).len();
+        while i < tag.len() {
+            let start = i;
+            let name = start + tag[start..].iter().take_while(|b| space(b)).count();
+            let Some(equals) = tag[name..].iter().position(|&b| b == b'=') else {
+                break;
+            };
+            let value = name + equals + 1;
+            let value = value + tag[value..].iter().take_while(|b| space(b)).count();
+            let Some(&quote @ (b'"' | b'\'')) = tag.get(value) else {
+                break;
+            };
+            let Some(length) = tag[value + 1..].iter().position(|&b| b == quote) else {
+                break;
+            };
+            i = value + length + 2;
+            if tag[name..].starts_with(b"inkscape:") || tag[name..].starts_with(b"sodipodi:") {
+                cleaned.extend_from_slice(&tag[copied..start]);
+                copied = i;
+            }
+        }
+        cleaned.extend_from_slice(&tag[copied..]);
+        cleaned
+    }
+
     /// Whether a start tag is `metadata` or belongs to a metadata namespace.
     fn is_svg_metadata_tag(tag: &[u8]) -> bool {
         let name = Self::svg_tag_name(tag).to_ascii_lowercase();
         let local = name.rsplit(|&b| b == b':').next().unwrap_or_default();
         local == b"metadata"
-            || [&b"rdf:"[..], b"dc:", b"cc:"]
+            || name == b"x:xmpmeta"
+            || [&b"rdf:"[..], b"dc:", b"cc:", b"inkscape:", b"sodipodi:"]
                 .iter()
                 .any(|prefix| name.starts_with(prefix))
     }
 
     /// Join the kept tokens, dropping metadata namespace declarations nothing uses any more.
-    fn without_unused_svg_namespaces(tokens: &[(&[u8], bool)]) -> Vec<u8> {
+    fn without_unused_svg_namespaces(tokens: &[(Vec<u8>, bool)]) -> Vec<u8> {
         let mut cleaned: Vec<u8> = tokens
             .iter()
-            .flat_map(|(token, _)| *token)
+            .flat_map(|(token, _)| token)
             .copied()
             .collect();
-        for prefix in ["rdf", "dc", "cc"] {
+        for prefix in ["rdf", "dc", "cc", "inkscape", "sodipodi", "x"] {
             let used = format!("{prefix}:");
             let declaration = format!("xmlns:{prefix}=");
             let in_use = tokens.iter().any(|(token, is_start_tag)| {

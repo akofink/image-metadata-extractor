@@ -85,3 +85,17 @@ test.describe('Cleaned photos stay upright', () => {
     expect(rendered).toEqual([32, 64]);
   });
 });
+
+test('a cleaned SVG downloads as image/svg+xml', async ({ page }) => {
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    (window as any).blobTypes = [];
+    URL.createObjectURL = (blob) => {
+      (window as any).blobTypes.push((blob as Blob).type);
+      return create(blob);
+    };
+    delete (window as any).showSaveFilePicker;
+  });
+  await cleanSvg(page, '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n');
+  expect(await page.evaluate(() => (window as any).blobTypes.at(-1))).toBe('image/svg+xml');
+});

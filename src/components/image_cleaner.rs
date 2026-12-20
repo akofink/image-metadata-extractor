@@ -66,6 +66,7 @@ pub fn image_cleaner(props: &ImageCleanerProps) -> Html {
         Callback::from(move |_| {
             let data_url = data.data_url.clone();
             let filename = data.name.clone();
+            let mime_type = data.mime_type.clone();
 
             wasm_bindgen_futures::spawn_local(async move {
                 if let Some(file_extension) = filename.split('.').next_back() {
@@ -134,7 +135,6 @@ pub fn image_cleaner(props: &ImageCleanerProps) -> Html {
                                 + file_extension;
 
                             // Download cleaned file
-                            let mime_type = format!("image/{}", file_extension);
                             download_binary_file(&cleaned_bytes, &cleaned_filename, &mime_type);
 
                             // Show success message
