@@ -40,6 +40,8 @@ const DARK_IMAGE_COLORS: ImageDisplayColors = ImageDisplayColors {
 pub struct ImageDisplayProps {
     pub image_data: ImageData,
     pub is_expanded: bool,
+    pub gps_precision: GpsPrecisionLevel,
+    pub on_gps_precision_change: Callback<GpsPrecisionLevel>,
     pub on_image_click: Callback<web_sys::MouseEvent>,
     pub on_upload_new: Option<Callback<web_sys::MouseEvent>>,
     pub theme: Theme,
@@ -52,8 +54,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
     let is_expanded = props.is_expanded;
     let on_image_click = props.on_image_click.clone();
 
-    // GPS privacy precision state
-    let gps_precision = use_state(|| GpsPrecisionLevel::Exact);
+    let gps_precision = &props.gps_precision;
 
     let colors = match props.theme {
         Theme::Light => LIGHT_IMAGE_COLORS,
@@ -202,7 +203,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                     };
 
                     let on_precision_change = {
-                        let gps_precision = gps_precision.clone();
+                        let on_gps_precision_change = props.on_gps_precision_change.clone();
                         Callback::from(move |e: Event| {
                             let target = e.target_dyn_into::<web_sys::HtmlSelectElement>();
                             if let Some(select) = target {
@@ -213,7 +214,7 @@ pub fn image_display(props: &ImageDisplayProps) -> Html {
                                     "region" => GpsPrecisionLevel::Region,
                                     _ => GpsPrecisionLevel::Exact,
                                 };
-                                gps_precision.set(new_level);
+                                on_gps_precision_change.emit(new_level);
                             }
                         })
                     };

@@ -1,5 +1,6 @@
 //! Shared data structures used throughout the application.
 
+use crate::gps_privacy::{GpsPrecisionLevel, fuzz_coordinates};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
@@ -76,7 +77,7 @@ impl ImageData {
 
         // Include selected EXIF fields
         for (key, value) in &self.exif_data {
-            if selected_keys.contains(key) {
+            if selected_keys.contains(key) && (include_gps || !key.starts_with("GPS")) {
                 filtered_exif.insert(key.clone(), value.clone());
             }
         }
@@ -104,6 +105,18 @@ impl ImageData {
                 None
             },
         }
+    }
+
+    /// Prepare a copy for sharing without retaining precise EXIF GPS tags.
+    pub fn with_gps_precision(&self, precision: GpsPrecisionLevel) -> Self {
+        let mut data = self.clone();
+        if precision != GpsPrecisionLevel::Exact {
+            data.gps_coords = data
+                .gps_coords
+                .map(|(lat, lon)| fuzz_coordinates(lat, lon, precision));
+            data.exif_data.retain(|key, _| !key.starts_with("GPS"));
+        }
+        data
     }
 
     /// Calculate privacy risk based on metadata content

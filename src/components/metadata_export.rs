@@ -5,6 +5,7 @@ use crate::export::{
     generate_csv, generate_csv_batch, generate_json_batch, generate_md, generate_txt,
     generate_txt_batch, generate_xml, generate_yaml,
 };
+use crate::gps_privacy::GpsPrecisionLevel;
 use crate::preferences::{ExportProfile, UserPreferences};
 use crate::types::{ImageData, Theme};
 use crate::utils::{copy_to_clipboard, download_file};
@@ -83,6 +84,7 @@ const DARK_EXPORT_COLORS: ExportColors = ExportColors {
 #[derive(Properties, PartialEq)]
 pub struct MetadataExportProps {
     pub image_data: ImageData,
+    pub gps_precision: GpsPrecisionLevel,
     pub selected_metadata: HashSet<String>,
     pub theme: Theme,
     pub preferences: UserPreferences,
@@ -572,7 +574,11 @@ pub fn metadata_export(props: &MetadataExportProps) -> Html {
             {
                 if let Some(items) = &props.batch_items {
                     if items.len() > 1 {
-                        let items = items.clone();
+                        let items: Vec<_> = items.iter().map(|item| {
+                            Rc::new(item.with_gps_precision(props.gps_precision).filter_metadata(
+                                selected_metadata, preferences.include_basic_info, preferences.include_gps,
+                            ))
+                        }).collect();
                         let on_download_json = {
                             let items = items.clone();
                             Callback::from(move |_| {

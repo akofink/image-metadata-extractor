@@ -83,7 +83,8 @@ test.describe('Image Cleaning Safety', () => {
     // Check that an error alert was shown
     const alertMessage = await page.evaluate(() => (window as any).__lastAlert);
     expect(alertMessage).toContain('Error: Could not clean metadata from document.pdf');
-    expect(alertMessage).toContain('The file format may not be fully supported for cleaning.');
+    expect(alertMessage).toContain('Unsupported format for binary cleaning: pdf');
+    expect(alertMessage).toContain('Your original file was NOT downloaded');
     console.log('✅ Clear error shown for unsupported format');
   });
 

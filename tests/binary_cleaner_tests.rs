@@ -321,12 +321,9 @@ fn clean_svg_metadata_invalid_input() {
 
 // PDF Tests
 #[test]
-fn clean_pdf_metadata_basic_validation() {
-    let pdf = b"%PDF-1.4\n%1234";
-    let cleaned = BinaryCleaner::clean_metadata(pdf, "pdf").unwrap();
-    assert_eq!(cleaned, pdf);
-    let bad = BinaryCleaner::clean_metadata(b"not a pdf", "pdf");
-    assert!(bad.is_err());
+fn refuses_to_return_original_pdf_as_cleaned() {
+    let pdf = b"%PDF-1.4\n1 0 obj\n<< /Author (Private) >>\nendobj";
+    assert!(BinaryCleaner::clean_metadata(pdf, "pdf").is_err());
 }
 
 // Unimplemented format tests

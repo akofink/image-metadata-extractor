@@ -48,6 +48,7 @@ pub fn is_supported_mime_type(mime: &str) -> bool {
         "image/svg+xml",
         "image/tiff",
         "image/heif",
+        "image/heic",
         "image/avif",
         "image/jxl",
     ];
