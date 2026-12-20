@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures/block-analytics';
 import path from 'path';
+import { readFile } from 'node:fs/promises';
 
 /**
  * Image Cleaning E2E Tests
@@ -10,6 +11,23 @@ import path from 'path';
  * - File format preservation
  * - Error handling
  */
+
+test('should actually remove metadata from the downloaded PNG', async ({ page }) => {
+  const fixture = path.join(__dirname, 'fixtures', 'exif.png');
+  const original = await readFile(fixture);
+  expect(original.includes('eXIf')).toBe(true);
+  expect(original.includes('tEXt')).toBe(true);
+
+  await page.goto('/');
+  await page.locator('input[type="file"][accept*="image"]').setInputFiles(fixture);
+  const pending = page.waitForEvent('download');
+  await page.getByTestId('clean-button').click();
+  const cleaned = await readFile(await (await pending).path());
+  expect(cleaned.subarray(0, 8)).toEqual(original.subarray(0, 8));
+  expect(cleaned.includes('IDAT')).toBe(true);
+  expect(cleaned.includes('tEXt')).toBe(false);
+  expect(cleaned.includes('eXIf')).toBe(false);
+});
 
 test.describe('Image Cleaning', () => {
   test.beforeEach(async ({ page }) => {
@@ -49,35 +67,12 @@ test.describe('Image Cleaning', () => {
     expect(filename).toContain('with-metadata');
     expect(filename).toMatch(/\.(jpg|jpeg)$/i);
     
-    // Save file and verify metadata was actually removed
-    const downloadPath = `/tmp/test_cleaned_${Date.now()}.jpg`;
-    await download.saveAs(downloadPath);
-    
-    // Use exiftool to verify metadata removal
-    try {
-      const { execSync } = require('child_process');
-      const metadata = execSync(`exiftool "${downloadPath}"`, { encoding: 'utf8' });
-      
-      // Should NOT contain privacy-sensitive metadata
-      expect(metadata).not.toContain('Canon');
-      expect(metadata).not.toContain('Make');
-      expect(metadata).not.toContain('Model');
-      expect(metadata).not.toContain('GPS');
-      expect(metadata).not.toContain('Date/Time Original');
-      expect(metadata).not.toContain('Software');
-      
-      // Should only contain basic JPEG structure info
-      expect(metadata).toContain('Image Width');
-      expect(metadata).toContain('Image Height');
-      expect(metadata).toContain('JPEG');
-      
-      console.log('✅ Metadata successfully removed from cleaned file');
-      
-      // Clean up
-      execSync(`rm "${downloadPath}"`);
-    } catch (e) {
-      console.log('Could not verify metadata removal with exiftool:', e);
-    }
+    const original = await readFile(path.join(__dirname, 'fixtures', 'with-metadata.jpg'));
+    const cleaned = await readFile(await download.path());
+    const exif = Buffer.from('Exif\0\0');
+    expect(original.includes(exif)).toBe(true);
+    expect(cleaned.readUInt16BE(0)).toBe(0xffd8);
+    expect(cleaned.includes(exif)).toBe(false);
   });
 
   test('should preserve original file format', async ({ page }) => {

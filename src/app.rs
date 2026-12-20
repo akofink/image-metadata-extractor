@@ -16,6 +16,7 @@ use crate::components::{
     metadata_export::{MetadataExport, run_export_command},
     privacy_risk::PrivacyRiskWarning,
 };
+use crate::gps_privacy::GpsPrecisionLevel;
 use crate::preferences::UserPreferences;
 use crate::types::{ImageData, Theme};
 use std::collections::HashSet;
@@ -105,6 +106,7 @@ pub fn app() -> Html {
     let error_message = use_state(|| None::<String>);
     let theme = use_state(|| Theme::Light);
     let command_palette_visible = use_state(|| false);
+    let gps_precision = use_state(|| GpsPrecisionLevel::Exact);
 
     // Effect to save theme to localStorage
     {
@@ -129,8 +131,18 @@ pub fn app() -> Html {
         let selected_metadata = selected_metadata.clone();
         let preferences = preferences.clone();
         let image_data = image_data.clone();
+        let precision = *gps_precision;
+        let dependencies = (
+            command_palette_visible.clone(),
+            is_expanded.clone(),
+            file_input_trigger.clone(),
+            selected_metadata.clone(),
+            preferences.clone(),
+            image_data.clone(),
+            precision,
+        );
 
-        use_effect_with((), move |_| {
+        use_effect_with(dependencies, move |_| {
             let command_palette_visible = command_palette_visible.clone();
             let is_expanded = is_expanded.clone();
             let file_input_trigger = file_input_trigger.clone();
@@ -205,7 +217,7 @@ pub fn app() -> Html {
                                     event.prevent_default();
                                     run_export_command(
                                         &action,
-                                        data,
+                                        &data.with_gps_precision(precision),
                                         &selected_metadata,
                                         &preferences,
                                     );
@@ -420,6 +432,7 @@ pub fn app() -> Html {
     };
 
     let on_command = {
+        let precision = *gps_precision;
         let theme = theme.clone();
         let preferences = preferences.clone();
         let is_expanded = is_expanded.clone();
@@ -481,7 +494,12 @@ pub fn app() -> Html {
             | CommandAction::CopyCsv
             | CommandAction::CopyTxt => {
                 if let Some(data) = &*image_data {
-                    run_export_command(&action, data, &selected_metadata, &preferences);
+                    run_export_command(
+                        &action,
+                        &data.with_gps_precision(precision),
+                        &selected_metadata,
+                        &preferences,
+                    );
                 }
             }
         })
@@ -639,6 +657,8 @@ pub fn app() -> Html {
                                     <ImageDisplay
                                         image_data={data.clone()}
                                         is_expanded={*is_expanded}
+                                        gps_precision={*gps_precision}
+                                        on_gps_precision_change={gps_precision.setter()}
                                         on_image_click={on_image_click}
                                         on_upload_new={Some(on_upload_new)}
                                         theme={*theme}
@@ -675,7 +695,8 @@ pub fn app() -> Html {
                                     }
 
                                    <MetadataExport
-                                       image_data={data.clone()}
+                                       image_data={data.with_gps_precision(*gps_precision)}
+                                       gps_precision={*gps_precision}
                                        selected_metadata={(*selected_metadata).clone()}
                                        theme={*theme}
                                        preferences={(*preferences).clone()}

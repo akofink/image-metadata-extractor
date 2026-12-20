@@ -6,6 +6,8 @@ This directory contains test image files for end-to-end testing.
 
 Fixtures will be generated automatically when you run the test suite for the first time.
 
+`privacy-exports.spec.ts` uses committed synthetic fixtures: `gps.jpg` adds test EXIF and GPS fields to `simple.jpg`; `exif.png` has both `tEXt` and `eXIf` chunks; `noexif.png` is a metadata-free PNG. `doc.pdf` contains a synthetic author, and `photo.heic` is a minimal HEIF-type upload fixture for the unsupported cleaner path, not a displayable photo.
+
 ## Manual Fixture Generation
 
 If you want to generate fixtures manually:

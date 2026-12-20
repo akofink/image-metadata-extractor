@@ -66,16 +66,20 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
     };
 
     let is_processing = use_state(|| false);
+    let warning = use_state(|| None::<String>);
 
     let download_batch_cleaned_cb = {
         let batch_items = props.batch_items.clone();
         let is_processing = is_processing.clone();
+        let warning = warning.clone();
 
         Callback::from(move |_| {
             let batch_items = batch_items.clone();
             let is_processing = is_processing.clone();
+            let warning = warning.clone();
 
             is_processing.set(true);
+            warning.set(None);
 
             wasm_bindgen_futures::spawn_local(async move {
                 // Create a buffer to hold the ZIP file
@@ -183,6 +187,9 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
 
                 // Finalize the ZIP
                 if let Ok(buffer) = zip.finish() {
+                    if error_count > 0 {
+                        warning.set(Some(format!("Could not clean {error_count} of {} files. Failed files were not included.", batch_items.len())));
+                    }
                     let zip_bytes = buffer.into_inner();
 
                     if success_count > 0 {
@@ -200,7 +207,7 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
                         web_sys::console::log_1(&"No files were successfully cleaned".into());
                     }
                 } else {
-                    web_sys::console::log_1(&"Failed to finalize ZIP archive".into());
+                    warning.set(Some("Could not create the cleaned ZIP archive.".into()));
                 }
 
                 is_processing.set(false);
@@ -255,6 +262,9 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
             >
                 {button_text}
             </button>
+            if let Some(message) = &*warning {
+                <p role="alert">{message}</p>
+            }
         </div>
     }
 }

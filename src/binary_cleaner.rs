@@ -55,7 +55,6 @@ impl BinaryCleaner {
             "gif" => Self::clean_gif_metadata(file_data),
             "avif" => Self::clean_avif_metadata(file_data),
             "jxl" => Self::clean_jxl_metadata(file_data),
-            "pdf" => Self::clean_pdf_metadata(file_data),
             "svg" => Self::clean_svg_metadata(file_data),
             _ => Err(format!(
                 "Unsupported format for binary cleaning: {}",
@@ -183,7 +182,8 @@ impl BinaryCleaner {
                     cleaned.extend_from_slice(&data[i..i + total_chunk_size]);
                 }
                 // Metadata chunks - remove these
-                "tEXt" | "zTXt" | "iTXt" | "tIME" | "pHYs" | "gAMA" | "cHRM" | "sRGB" | "iCCP" => {
+                "eXIf" | "tEXt" | "zTXt" | "iTXt" | "tIME" | "pHYs" | "gAMA" | "cHRM" | "sRGB"
+                | "iCCP" => {
                     console_log!("Removed PNG {} chunk", chunk_name);
                 }
                 // Other ancillary chunks - keep for safety
@@ -549,26 +549,6 @@ impl BinaryCleaner {
     }
 
     /// Clean PDF metadata by removing info dictionary and XMP
-    fn clean_pdf_metadata(data: &[u8]) -> Result<Vec<u8>, String> {
-        let data_str = String::from_utf8_lossy(data);
-
-        // Basic PDF header check
-        if !data_str.starts_with("%PDF-") {
-            return Err("Invalid PDF file".to_string());
-        }
-
-        // This is a simplified implementation - real PDF metadata removal
-        // would require a proper PDF parser to handle the document structure
-        console_log!("PDF metadata cleaning is basic - consider using specialized PDF tools");
-
-        // For now, just return the original data with a warning
-        // A full implementation would need to parse PDF objects and remove:
-        // - /Info dictionary
-        // - /Metadata streams
-        // - /XMP packets
-        Ok(data.to_vec())
-    }
-
     /// Clean SVG metadata by removing metadata elements
     fn clean_svg_metadata(data: &[u8]) -> Result<Vec<u8>, String> {
         let data_str = String::from_utf8_lossy(data);
