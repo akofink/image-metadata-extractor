@@ -62,11 +62,28 @@ test('combined exports honor GPS and field exclusions', async ({ page }) => {
   }
 });
 
+async function expectCleanedJpegOnly(page: Page) {
+  const zip = await download(page, page.getByRole('button', { name: /Download All as ZIP/i }));
+  expect(zipNames(zip)).toEqual(['gps_cleaned.jpg']);
+  await expect(page.getByRole('alert')).toContainText('Could not clean 1 of 2 files');
+}
+
 for (const unsupported of ['doc.pdf', 'photo.heic']) {
   test(`batch ZIP excludes ${unsupported} and reports it`, async ({ page }) => {
     await upload(page, 'gps.jpg', unsupported);
-    const zip = await download(page, page.getByRole('button', { name: /Download All as ZIP/i }));
-    expect(zipNames(zip)).toEqual(['gps_cleaned.jpg']);
-    await expect(page.getByRole('alert')).toContainText('Could not clean 1 of 2 files');
+    await expectCleanedJpegOnly(page);
+  });
+}
+
+for (const mimeType of ['image/heic', 'image/heif']) {
+  test(`batch accepts ${mimeType} but does not archive it as cleaned`, async ({ page }) => {
+    await page.goto('/');
+    const fixtures = path.join(__dirname, 'fixtures');
+    await page.locator('input[type="file"][accept*="image"]').setInputFiles([
+      { name: 'gps.jpg', mimeType: 'image/jpeg', buffer: await readFile(path.join(fixtures, 'gps.jpg')) },
+      { name: 'photo.heic', mimeType, buffer: await readFile(path.join(fixtures, 'photo.heic')) },
+    ]);
+    await expect(page.getByRole('button', { name: /Download All as ZIP/i })).toBeVisible();
+    await expectCleanedJpegOnly(page);
   });
 }
