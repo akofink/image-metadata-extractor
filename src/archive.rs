@@ -59,7 +59,7 @@ pub async fn extract_images_from_zip(file: File) -> Result<Vec<ArchivedFile>, Js
             .to_string();
 
         // Only process image files based on extension
-        if !is_image_file(&name) {
+        if is_mac_resource_entry(&name) || !is_image_file(&name) {
             continue;
         }
 
@@ -78,6 +78,12 @@ pub async fn extract_images_from_zip(file: File) -> Result<Vec<ArchivedFile>, Js
     }
 
     Ok(results)
+}
+
+/// Whether an entry is the macOS metadata that Finder adds beside each file.
+fn is_mac_resource_entry(path: &str) -> bool {
+    path.split('/')
+        .any(|part| part == "__MACOSX" || part.starts_with("._"))
 }
 
 /// Check if a filename represents an image file

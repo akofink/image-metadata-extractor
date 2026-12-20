@@ -402,68 +402,34 @@ impl BinaryCleaner {
             match data[i] {
                 // Extension introducer
                 0x21 => {
-                    if i + 1 >= data.len() {
+                    let Some(&label) = data.get(i + 1) else {
                         break;
-                    }
-                    let label = data[i + 1];
+                    };
+                    let end = Self::gif_sub_blocks_end(data, i + 2);
                     match label {
-                        // Application extension (may contain metadata like XMP)
-                        0xFF => {
-                            console_log!("Removed GIF application extension");
-                            i += 2;
-                            // Skip sub-blocks
-                            while i < data.len() {
-                                let block_size = data[i] as usize;
-                                if block_size == 0 {
-                                    i += 1;
-                                    break;
-                                }
-                                i += 1 + block_size;
-                                if i >= data.len() {
-                                    break;
-                                }
-                            }
-                        }
+                        // Application extensions may hold metadata such as XMP,
+                        // so only the animation loop count is written back.
+                        0xFF => cleaned.extend(Self::gif_loop(&data[i..end])),
                         // Comment extension
-                        0xFE => {
-                            console_log!("Removed GIF comment extension");
-                            i += 2;
-                            // Skip sub-blocks
-                            while i < data.len() {
-                                let block_size = data[i] as usize;
-                                if block_size == 0 {
-                                    i += 1;
-                                    break;
-                                }
-                                i += 1 + block_size;
-                                if i >= data.len() {
-                                    break;
-                                }
-                            }
-                        }
+                        0xFE => console_log!("Removed GIF comment extension"),
                         // Keep other extensions (graphics control, plain text)
-                        _ => {
-                            let start = i;
-                            i += 2;
-                            // Copy extension including sub-blocks
-                            while i < data.len() {
-                                let block_size = data[i] as usize;
-                                i += 1;
-                                if block_size == 0 {
-                                    break;
-                                }
-                                i += block_size;
-                                if i >= data.len() {
-                                    break;
-                                }
-                            }
-                            cleaned.extend_from_slice(&data[start..i]);
-                        }
+                        _ => cleaned.extend_from_slice(&data[i..end]),
                     }
+                    i = end;
                 }
-                // Image separator or trailer
-                0x2C | 0x3B => {
-                    cleaned.extend_from_slice(&data[i..]);
+                // Image descriptor, local color table, code size and pixel data
+                0x2C => {
+                    let table = match data.get(i + 9) {
+                        Some(packed) if packed & 0x80 != 0 => 3 * (2 << (packed & 0x07)),
+                        _ => 0,
+                    };
+                    let end = Self::gif_sub_blocks_end(data, i + 10 + table + 1);
+                    cleaned.extend_from_slice(&data[i..end]);
+                    i = end;
+                }
+                // Trailer. Anything after it is not part of the image.
+                0x3B => {
+                    cleaned.push(0x3B);
                     break;
                 }
                 _ => {
@@ -474,6 +440,30 @@ impl BinaryCleaner {
         }
 
         Ok(cleaned)
+    }
+
+    /// Find the byte after the sub-block chain that starts at `start`.
+    fn gif_sub_blocks_end(data: &[u8], start: usize) -> usize {
+        let mut i = start;
+        while let Some(&size) = data.get(i) {
+            i += 1 + usize::from(size);
+            if size == 0 {
+                break;
+            }
+        }
+        i.min(data.len())
+    }
+
+    /// Rebuild an animation loop extension, or nothing for any other block.
+    fn gif_loop(extension: &[u8]) -> Vec<u8> {
+        match extension.get(2..18) {
+            Some([11, name @ .., 3, 1, low, high])
+                if name == b"NETSCAPE2.0" || name == b"ANIMEXTS1.0" =>
+            {
+                [&extension[..14], &[3, 1, *low, *high, 0]].concat()
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// Clean TIFF metadata using the tiff crate for proper IFD handling

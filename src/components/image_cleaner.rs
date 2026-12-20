@@ -103,31 +103,6 @@ pub fn image_cleaner(props: &ImageCleanerProps) -> Html {
 
                     match BinaryCleaner::clean_metadata(&file_bytes, file_extension) {
                         Ok(cleaned_bytes) => {
-                            // Verify that cleaning actually occurred by comparing file sizes
-                            // If cleaned file is identical in size, cleaning likely failed
-                            if !file_extension.eq_ignore_ascii_case("svg")
-                                && cleaned_bytes == file_bytes
-                            {
-                                web_sys::console::error_1(
-                                    &format!(
-                                        "CRITICAL: Cleaning failed - file unchanged for {}",
-                                        filename
-                                    )
-                                    .into(),
-                                );
-                                // Show user-visible error
-                                if let Some(window) = web_sys::window() {
-                                    let _ = window.alert_with_message(&format!(
-                                        "Error: Could not clean metadata from {}.\n\n\
-                                        The file format may not be fully supported for cleaning.\n\
-                                        Your original file was NOT downloaded.\n\n\
-                                        Supported formats with reliable cleaning: JPEG, PNG, WebP, GIF",
-                                        filename
-                                    ));
-                                }
-                                return;
-                            }
-
                             // Additional safety check: verify significant size reduction or content change
                             let size_reduction =
                                 file_bytes.len() as f64 - cleaned_bytes.len() as f64;

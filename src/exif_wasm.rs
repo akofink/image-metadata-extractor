@@ -36,7 +36,15 @@ pub fn create_object_url(mime: &str, bytes: &[u8]) -> Result<String, JsValue> {
 /// Attempt to read image width and height from the byte stream.
 /// This function requires WASM APIs and cannot be tested in native environment.
 pub fn get_dimensions(mime: &str, bytes: &[u8]) -> (Option<u32>, Option<u32>) {
-    if mime.starts_with("image/") && mime != "image/svg+xml" {
+    if mime == "image/tiff" {
+        // The `image` crate is built without TIFF support.
+        match tiff::decoder::Decoder::new(std::io::Cursor::new(bytes))
+            .and_then(|mut decoder| decoder.dimensions())
+        {
+            Ok((width, height)) => (Some(width), Some(height)),
+            Err(_) => (None, None),
+        }
+    } else if mime.starts_with("image/") && mime != "image/svg+xml" {
         match get_image_dimensions(bytes) {
             Ok(dims) => (Some(dims.0), Some(dims.1)),
             Err(_) => (None, None),
