@@ -1003,3 +1003,71 @@ fn clean_jpeg_valid_non_app_segment_preservation() {
             .any(|w| w == [0x01, 0x02, 0x03, 0x04, 0x05, 0x06])
     );
 }
+
+fn clean_svg(svg: &str) -> String {
+    let cleaned = BinaryCleaner::clean_metadata(svg.as_bytes(), "svg").unwrap();
+    String::from_utf8(cleaned).unwrap()
+}
+
+#[test]
+fn clean_svg_keeps_root_tag_that_declares_metadata_namespaces() {
+    let svg = "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" width=\"10\" height=\"10\">\n  <rect width=\"10\" height=\"10\"/>\n</svg>\n";
+    assert_eq!(
+        clean_svg(svg),
+        "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\">\n  <rect width=\"10\" height=\"10\"/>\n</svg>\n"
+    );
+}
+
+#[test]
+fn clean_svg_removes_everything_inside_metadata() {
+    let svg = "<svg>\n  <metadata id=\"a>b\">\n    <author>SECRET-AUTHOR</author>\n    <!-- </metadata> -->\n    <metadata/>SECRET-TEXT\n  </metadata>\n  <rect/>\n</svg>\n";
+    assert_eq!(clean_svg(svg), "<svg>\n  \n  <rect/>\n</svg>\n");
+}
+
+#[test]
+fn clean_svg_keeps_namespace_that_is_still_used() {
+    let svg = "<svg xmlns:cc=\"c\" xmlns:dc=\"d\"><g cc:license=\"x\"><dc:creator>SECRET</dc:creator></g></svg>";
+    assert_eq!(
+        clean_svg(svg),
+        "<svg xmlns:cc=\"c\"><g cc:license=\"x\"></g></svg>"
+    );
+}
+
+#[test]
+fn clean_svg_rejects_unterminated_metadata() {
+    let svg = b"<svg><metadata><author>SECRET</author></svg>";
+    assert!(BinaryCleaner::clean_metadata(svg, "svg").is_err());
+}
+
+const SCAN: &[u8] = &[
+    0xFF, 0xDA, 0x00, 0x04, 0x01, 0x02, 0x11, 0xFF, 0x00, 0xFF, 0xD0, 0x22,
+];
+
+#[test]
+fn clean_jpeg_removes_comment_segments() {
+    let mut data = vec![0xFF, 0xD8, 0xFF, 0xFE, 0x00, 0x08];
+    data.extend_from_slice(b"SECRET");
+    data.extend_from_slice(SCAN);
+    // A comment between two scans.
+    data.extend_from_slice(&[0xFF, 0xFE, 0x00, 0x08]);
+    data.extend_from_slice(b"SECRET");
+    data.extend_from_slice(SCAN);
+    data.extend_from_slice(&[0xFF, 0xD9]);
+
+    let cleaned = BinaryCleaner::clean_metadata(&data, "jpg").unwrap();
+    assert_eq!(
+        cleaned,
+        [&[0xFF, 0xD8][..], SCAN, SCAN, &[0xFF, 0xD9]].concat()
+    );
+}
+
+#[test]
+fn clean_jpeg_drops_data_after_end_of_image() {
+    let image = [&[0xFF, 0xD8][..], SCAN, &[0xFF, 0xD9]].concat();
+    let mut data = image.clone();
+    data.extend_from_slice(&[0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x08]);
+    data.extend_from_slice(b"SECRET");
+    data.extend_from_slice(&[0xFF, 0xD9]);
+
+    assert_eq!(BinaryCleaner::clean_metadata(&data, "jpg").unwrap(), image);
+}
