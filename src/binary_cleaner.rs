@@ -681,7 +681,8 @@ impl BinaryCleaner {
         Err("JPEG XL metadata cleaning not fully implemented yet".to_string())
     }
 
-    /// Clean SVG metadata by removing metadata elements and everything inside them.
+    /// Clean SVG metadata by removing metadata, title and description elements at
+    /// any depth, with everything inside them.
     /// All other bytes are kept as they are.
     fn clean_svg_metadata(data: &[u8]) -> Result<Vec<u8>, String> {
         if !data.windows(4).any(|w| w == b"<svg") {
@@ -810,11 +811,12 @@ impl BinaryCleaner {
         cleaned
     }
 
-    /// Whether a start tag is `metadata` or belongs to a metadata namespace.
+    /// Whether a start tag is `metadata`, `title` or `desc`, or belongs to a
+    /// metadata namespace.
     fn is_svg_metadata_tag(tag: &[u8]) -> bool {
         let name = Self::svg_tag_name(tag).to_ascii_lowercase();
         let local = name.rsplit(|&b| b == b':').next().unwrap_or_default();
-        local == b"metadata"
+        matches!(local, b"metadata" | b"title" | b"desc")
             || name == b"x:xmpmeta"
             || [&b"rdf:"[..], b"dc:", b"cc:", b"inkscape:", b"sodipodi:"]
                 .iter()

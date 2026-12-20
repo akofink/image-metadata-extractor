@@ -30,6 +30,7 @@ This application allows users to upload images and extract comprehensive metadat
 - **Format conversion**: Convert between JPEG and PNG regardless of input format
 - **Quality control**: Adjustable JPEG compression (30%-100%)
 - **Binary metadata removal**: Lossless cleaning for JPEG, PNG, WebP, GIF and more
+- **SVG cleaning**: Removes `<title>`, `<desc>` and `<metadata>` elements at any depth, so a cleaned SVG loses its text description
 - **One-click download**: Privacy-safe images with zero metadata
 - **Batch ZIP download**: Clean multiple images and download them as a single ZIP archive. Repeated filenames receive numbered suffixes so each cleaned image is included.
 

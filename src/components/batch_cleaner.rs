@@ -1,6 +1,7 @@
 //! Batch cleaning component that downloads multiple cleaned images as a ZIP file.
 
 use crate::binary_cleaner::BinaryCleaner;
+use crate::components::image_cleaner::SVG_CLEANING_NOTE;
 use crate::types::{ImageData, Theme};
 use crate::utils::download_binary_file;
 use base64::{Engine as _, engine::general_purpose};
@@ -247,6 +248,9 @@ pub fn batch_cleaner(props: &BatchCleanerProps) -> Html {
                 </div>
                 <div style={format!("font-size: 12px; color: {};", colors.info_text)}>
                     {"Original file formats and quality preserved"}
+                </div>
+                <div style={format!("font-size: 12px; margin-top: 6px; color: {};", colors.info_text)}>
+                    {SVG_CLEANING_NOTE}
                 </div>
             </div>
 
