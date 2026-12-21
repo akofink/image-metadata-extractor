@@ -55,6 +55,10 @@ name = "wasm_file_upload_tests"
 path = "tests/wasm/components/file_upload_tests.rs"
 
 [[test]]
+name = "wasm_metadata_display_tests"
+path = "tests/wasm/components/metadata_display_tests.rs"
+
+[[test]]
 name = "wasm_integration_tests"
 path = "tests/wasm/integration_tests.rs"
 

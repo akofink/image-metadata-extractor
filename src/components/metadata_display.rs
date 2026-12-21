@@ -67,16 +67,8 @@ pub fn metadata_display(props: &MetadataDisplayProps) -> Html {
         Theme::Dark => DARK_METADATA_COLORS,
     };
 
-    if data.exif_data.is_empty() {
-        return html! {
-            <div style={format!("background: {}; padding: 15px; border-radius: 4px; color: {}; border: 1px solid {};", colors.section_bg, colors.text, colors.border)}>
-                <h3>{"Metadata"}</h3>
-                <p>{"No metadata found in this file"}</p>
-            </div>
-        };
-    }
-
-    // Memoize the expensive categorization and sorting
+    // Memoize the expensive categorization and sorting. A hook must run on every
+    // render, so this stays above the early return below.
     let sorted_categories = use_memo(data.exif_data.clone(), |exif_data| {
         // Group metadata by category
         let mut categorized: HashMap<&str, Vec<(String, String)>> = HashMap::new();
@@ -96,6 +88,15 @@ pub fn metadata_display(props: &MetadataDisplayProps) -> Html {
         }
         sorted
     });
+
+    if data.exif_data.is_empty() {
+        return html! {
+            <div style={format!("background: {}; padding: 15px; border-radius: 4px; color: {}; border: 1px solid {};", colors.section_bg, colors.text, colors.border)}>
+                <h3>{"Metadata"}</h3>
+                <p>{"No metadata found in this file"}</p>
+            </div>
+        };
+    }
 
     // Calculate global select/deselect state
     let all_keys: HashSet<String> = data.exif_data.keys().cloned().collect();
